@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="항목별 분류와 수량을 빠르게 기록하고 합계를 확인하는 패널 재고 카운터"
+    />
+    <meta name="theme-color" content="#10172a" />
+    <title>패널 재고 카운터</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2310172a'/%3E%3Crect x='13' y='14' width='38' height='27' rx='5' fill='%2326d6c9'/%3E%3Cpath d='M22 51h20M27 41v10M37 41v10' stroke='%23e9fffb' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #111827;
+        --muted: #697386;
+        --line: #dce2eb;
+        --line-strong: #c8d0dc;
+        --paper: #ffffff;
+        --canvas: #f2f5f9;
+        --navy: #10172a;
+        --navy-soft: #1c2842;
+        --teal: #0ea5a0;
+        --teal-dark: #087d7a;
+        --teal-pale: #e8fbf8;
+        --amber: #d97706;
+        --amber-pale: #fff7df;
+        --red: #c74444;
+        --red-pale: #fff0ef;
+        --violet: #7256b8;
+        --violet-pale: #f2edff;
+        --shadow: 0 18px 50px rgba(16, 23, 42, 0.09);
+        font-family:
+          Pretendard, SUIT, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic",
+          system-ui, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        background:
+          linear-gradient(180deg, var(--navy) 0 265px, transparent 265px),
+          var(--canvas);
+        color: var(--ink);
+        font-size: 16px;
+        line-height: 1.5;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 3px solid rgba(14, 165, 160, 0.3);
+        outline-offset: 2px;
+      }
+
+      .app-shell {
+        width: min(1180px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 34px 0 64px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        color: #fff;
+        margin-bottom: 24px;
+      }
+
+      .eyebrow {
+        margin: 0 0 7px;
+        color: #7ce8df;
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.8rem, 4vw, 2.65rem);
+        line-height: 1.16;
+        letter-spacing: -0.045em;
+      }
+
+      .save-note {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0 0;
+        color: #bac5d7;
+        font-size: 0.86rem;
+        white-space: nowrap;
+      }
+
+      .save-note::before {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #4fe0d4;
+        content: "";
+        box-shadow: 0 0 0 4px rgba(79, 224, 212, 0.11);
+      }
+
+      .input-panel {
+        background: var(--paper);
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .input-panel__heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 18px 22px 12px;
+      }
+
+      .input-panel__heading h2,
+      .section-heading h2 {
+        margin: 0;
+        font-size: 1.03rem;
+        letter-spacing: -0.025em;
+      }
+
+      .input-panel__heading p,
+      .section-heading p {
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: 0.83rem;
+      }
+
+      .entry-form {
+        display: grid;
+        grid-template-columns: minmax(190px, 1.45fr) minmax(130px, 0.75fr) minmax(190px, 1.35fr) minmax(110px, 0.55fr) auto;
+        align-items: end;
+        gap: 12px;
+        padding: 0 22px 22px;
+      }
+
+      .field {
+        display: grid;
+        gap: 7px;
+      }
+
+      .field label {
+        color: #4c5669;
+        font-size: 0.8rem;
+        font-weight: 760;
+      }
+
+      input,
+      select {
+        width: 100%;
+        min-height: 44px;
+        padding: 0 12px;
+        color: var(--ink);
+        background: #fff;
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+      }
+
+      input::placeholder {
+        color: #a3abb9;
+      }
+
+      .primary-button {
+        min-height: 44px;
+        padding: 0 18px;
+        color: #fff;
+        background: var(--teal-dark);
+        border: 1px solid var(--teal-dark);
+        border-radius: 10px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .primary-button:hover {
+        background: #056b69;
+      }
+
+      .message {
+        min-height: 20px;
+        margin: -11px 22px 15px;
+        color: var(--red);
+        font-size: 0.82rem;
+        font-weight: 700;
+      }
+
+      .message.success {
+        color: var(--teal-dark);
+      }
+
+      .overview {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin: 18px 0 28px;
+      }
+
+      .metric {
+        min-height: 104px;
+        padding: 18px 20px;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+
+      .metric__label {
+        display: block;
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 730;
+      }
+
+      .metric__value {
+        display: block;
+        margin-top: 2px;
+        font-size: clamp(1.75rem, 4vw, 2.3rem);
+        font-weight: 850;
+        line-height: 1.2;
+        letter-spacing: -0.05em;
+      }
+
+      .metric__caption {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(275px, 0.6fr);
+        align-items: start;
+        gap: 18px;
+      }
+
+      .inventory-section,
+      .summary-section {
+        min-width: 0;
+      }
+
+      .section-heading {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 12px;
+      }
+
+      .search-box {
+        width: min(240px, 48%);
+        min-height: 40px;
+        padding-left: 37px;
+        background:
+          #fff
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23697386' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E")
+          no-repeat 11px center;
+      }
+
+      .item-list {
+        display: grid;
+        gap: 12px;
+      }
+
+      .item-card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 6px 22px rgba(16, 23, 42, 0.04);
+      }
+
+      .item-card__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 18px 13px;
+        background: #fbfcfe;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .item-name {
+        margin: 0;
+        overflow-wrap: anywhere;
+        font-size: 1rem;
+        letter-spacing: -0.01em;
+      }
+
+      .item-total {
+        color: var(--teal-dark);
+        font-size: 0.83rem;
+        font-weight: 850;
+        white-space: nowrap;
+      }
+
+      .item-card__actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .quiet-button,
+      .icon-button {
+        color: var(--muted);
+        background: transparent;
+        border: 0;
+      }
+
+      .quiet-button {
+        padding: 5px 3px;
+        font-size: 0.78rem;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      .classification-list {
+        display: grid;
+      }
+
+      .classification-row {
+        display: grid;
+        grid-template-columns: 80px minmax(120px, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 18px;
+        border-bottom: 1px solid #edf0f4;
+      }
+
+      .classification-row:last-child {
+        border-bottom: 0;
+      }
+
+      .badge {
+        display: inline-flex;
+        width: fit-content;
+        align-items: center;
+        justify-content: center;
+        min-width: 54px;
+        min-height: 26px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 850;
+      }
+
+      .badge[data-group="양품"] {
+        color: var(--teal-dark);
+        background: var(--teal-pale);
+      }
+
+      .badge[data-group="불량"] {
+        color: var(--amber);
+        background: var(--amber-pale);
+      }
+
+      .badge[data-group="폐기"] {
+        color: var(--red);
+        background: var(--red-pale);
+      }
+
+      .badge[data-group="기타"] {
+        color: var(--violet);
+        background: var(--violet-pale);
+      }
+
+      .category-name {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: 0.9rem;
+        font-weight: 650;
+      }
+
+      .counter {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .counter button {
+        width: 34px;
+        height: 34px;
+        color: var(--ink);
+        background: #f3f5f8;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-size: 1.1rem;
+        font-weight: 800;
+        line-height: 1;
+      }
+
+      .counter input {
+        width: 68px;
+        min-height: 34px;
+        padding: 0 6px;
+        text-align: center;
+        font-weight: 800;
+      }
+
+      .remove-category {
+        width: 30px;
+        height: 30px;
+        color: #8b94a3;
+        background: transparent;
+        border: 0;
+        border-radius: 7px;
+        font-size: 1rem;
+      }
+
+      .remove-category:hover,
+      .quiet-button:hover {
+        color: var(--red);
+      }
+
+      .summary-panel {
+        position: sticky;
+        top: 18px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 8px 26px rgba(16, 23, 42, 0.05);
+      }
+
+      .summary-panel__header {
+        padding: 16px 18px 13px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .summary-panel__header h2 {
+        margin: 0;
+        font-size: 1rem;
+      }
+
+      .summary-panel__header p {
+        margin: 3px 0 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .summary-groups {
+        padding: 8px 16px 15px;
+      }
+
+      .summary-group {
+        padding: 11px 0;
+        border-bottom: 1px solid #edf0f4;
+      }
+
+      .summary-group:last-child {
+        border-bottom: 0;
+      }
+
+      .summary-group__title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+
+      .summary-group__title strong {
+        font-size: 0.83rem;
+      }
+
+      .summary-group__title span {
+        color: var(--ink);
+        font-size: 0.92rem;
+        font-weight: 850;
+      }
+
+      .summary-detail {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+
+      .summary-detail span:nth-child(even) {
+        color: #3c4658;
+        font-weight: 760;
+      }
+
+      .empty-state {
+        display: grid;
+        place-items: center;
+        min-height: 270px;
+        padding: 44px 24px;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.68);
+        border: 1px dashed #bfc8d5;
+        border-radius: 14px;
+      }
+
+      .empty-state__icon {
+        display: grid;
+        width: 54px;
+        height: 54px;
+        place-items: center;
+        margin: 0 auto 13px;
+        color: var(--teal-dark);
+        background: var(--teal-pale);
+        border-radius: 15px;
+        font-size: 1.5rem;
+        font-weight: 850;
+      }
+
+      .empty-state h3 {
+        margin: 0;
+        font-size: 1rem;
+      }
+
+      .empty-state p {
+        max-width: 390px;
+        margin: 7px auto 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .toast {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 10;
+        max-width: min(360px, calc(100% - 40px));
+        padding: 12px 15px;
+        color: #fff;
+        background: var(--navy-soft);
+        border-radius: 10px;
+        box-shadow: var(--shadow);
+        font-size: 0.84rem;
+        font-weight: 700;
+        opacity: 0;
+        transform: translateY(8px);
+        transition: 180ms ease;
+        pointer-events: none;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      @media (max-width: 900px) {
+        body {
+          background:
+            linear-gradient(180deg, var(--navy) 0 340px, transparent 340px),
+            var(--canvas);
+        }
+
+        .entry-form {
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .entry-form .field:first-child,
+        .entry-form .field:nth-child(3) {
+          grid-column: span 2;
+        }
+
+        .primary-button {
+          align-self: end;
+        }
+
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+
+        .summary-panel {
+          position: static;
+        }
+      }
+
+      @media (max-width: 620px) {
+        body {
+          background:
+            linear-gradient(180deg, var(--navy) 0 570px, transparent 570px),
+            var(--canvas);
+        }
+
+        .app-shell {
+          width: min(100% - 20px, 1180px);
+          padding-top: 23px;
+        }
+
+        .topbar {
+          display: block;
+          margin-bottom: 17px;
+        }
+
+        .save-note {
+          margin-top: 10px;
+        }
+
+        .input-panel__heading {
+          padding: 16px 16px 10px;
+        }
+
+        .entry-form {
+          grid-template-columns: 1fr;
+          padding: 0 16px 18px;
+        }
+
+        .entry-form .field:first-child,
+        .entry-form .field:nth-child(3) {
+          grid-column: auto;
+        }
+
+        .message {
+          margin-right: 16px;
+          margin-left: 16px;
+        }
+
+        .overview {
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .metric {
+          min-height: 92px;
+          padding: 14px 15px;
+        }
+
+        .metric:last-child {
+          grid-column: span 2;
+        }
+
+        .section-heading {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .search-box {
+          width: 100%;
+        }
+
+        .classification-row {
+          grid-template-columns: auto minmax(0, 1fr);
+          gap: 9px 12px;
+          padding: 12px 14px;
+        }
+
+        .counter {
+          grid-column: span 2;
+          justify-content: flex-end;
+        }
+
+        .counter input {
+          flex: 1;
+          max-width: 110px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Inventory counter</p>
+          <h1>패널 재고 카운터</h1>
+        </div>
+        <p class="save-note">이 브라우저에 자동 저장됩니다</p>
+      </header>
+
+      <section class="input-panel" aria-labelledby="entry-title">
+        <div class="input-panel__heading">
+          <div>
+            <h2 id="entry-title">수량 입력</h2>
+            <p>같은 항목과 분류를 다시 입력하면 기존 수량에 더해집니다.</p>
+          </div>
+        </div>
+        <form class="entry-form" id="entry-form" novalidate>
+          <div class="field">
+            <label for="item-name">항목명</label>
+            <input id="item-name" name="itemName" autocomplete="off" placeholder="예: G150XTN03.0" />
+          </div>
+          <div class="field">
+            <label for="group">구분</label>
+            <select id="group" name="group">
+              <option value="양품">양품</option>
+              <option value="불량" selected>불량</option>
+              <option value="폐기">폐기</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="category">상세 분류</label>
+            <input id="category" name="category" list="category-suggestions" autocomplete="off" placeholder="예: 이물, 파손" />
+            <datalist id="category-suggestions"></datalist>
+          </div>
+          <div class="field">
+            <label for="quantity">수량</label>
+            <input id="quantity" name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" />
+          </div>
+          <button class="primary-button" type="submit">수량 반영</button>
+        </form>
+        <p class="message" id="form-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="overview" aria-label="재고 요약">
+        <article class="metric">
+          <span class="metric__label">등록 항목</span>
+          <strong class="metric__value" id="metric-items">0</strong>
+          <span class="metric__caption">모델·항목 기준</span>
+        </article>
+        <article class="metric">
+          <span class="metric__label">전체 수량</span>
+          <strong class="metric__value" id="metric-quantity">0</strong>
+          <span class="metric__caption">모든 분류 합계</span>
+        </article>
+        <article class="metric">
+          <span class="metric__label">가장 많은 분류</span>
+          <strong class="metric__value" id="metric-top" style="font-size: 1.35rem">—</strong>
+          <span class="metric__caption" id="metric-top-caption">아직 입력된 수량이 없습니다</span>
+        </article>
+      </section>
+
+      <div class="workspace">
+        <section class="inventory-section" aria-labelledby="inventory-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="inventory-title">항목별 수량</h2>
+              <p>수량을 직접 수정하거나 + / − 버튼으로 조정할 수 있습니다.</p>
+            </div>
+            <input class="search-box" id="search" type="search" aria-label="항목 검색" placeholder="항목명 검색" />
+          </div>
+          <div class="empty-state" id="empty-state">
+            <div>
+              <div class="empty-state__icon" aria-hidden="true">+</div>
+              <h3>첫 수량을 입력해 주세요</h3>
+              <p>위 입력란에서 항목명, 구분, 상세 분류와 수량을 입력하면 항목별 집계표가 만들어집니다.</p>
+            </div>
+          </div>
+          <div class="item-list" id="item-list"></div>
+        </section>
+
+        <aside class="summary-section" aria-labelledby="summary-title">
+          <div class="summary-panel">
+            <div class="summary-panel__header">
+              <h2 id="summary-title">전체 분류 합계</h2>
+              <p>모든 항목을 합친 수량입니다.</p>
+            </div>
+            <div class="summary-groups" id="summary-groups"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const STORAGE_KEY = "panel-inventory-counter-v1";
+        const GROUPS = ["양품", "불량", "폐기", "기타"];
+        const SUGGESTIONS = {
+          양품: ["양품"],
+          불량: [
+            "불량화소 SpecOut",
+            "B존 불량화소",
+            "이물",
+            "얼룩",
+            "무라",
+            "빛샘",
+            "노란얼룩(빛샘)",
+            "기포"
+          ],
+          폐기: [
+            "스크래치",
+            "커넥터파손",
+            "파손",
+            "백라이트 불량",
+            "출력불량",
+            "색상불량",
+            "라인디펙트",
+            "화면미출력"
+          ],
+          기타: ["기타"]
+        };
+
+        const els = {
+          form: document.querySelector("#entry-form"),
+          itemName: document.querySelector("#item-name"),
+          group: document.querySelector("#group"),
+          category: document.querySelector("#category"),
+          quantity: document.querySelector("#quantity"),
+          suggestions: document.querySelector("#category-suggestions"),
+          message: document.querySelector("#form-message"),
+          search: document.querySelector("#search"),
+          itemList: document.querySelector("#item-list"),
+          empty: document.querySelector("#empty-state"),
+          summary: document.querySelector("#summary-groups"),
+          metricItems: document.querySelector("#metric-items"),
+          metricQuantity: document.querySelector("#metric-quantity"),
+          metricTop: document.querySelector("#metric-top"),
+          metricTopCaption: document.querySelector("#metric-top-caption"),
+          toast: document.querySelector("#toast")
+        };
+
+        let state = loadState();
+        let toastTimer;
+
+        function loadState() {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+            if (!Array.isArray(parsed)) return [];
+            return parsed
+              .filter((item) => item && typeof item.name === "string" && Array.isArray(item.categories))
+              .map((item) => ({
+                id: String(item.id || crypto.randomUUID()),
+                name: item.name.trim(),
+                categories: item.categories
+                  .filter((entry) => entry && typeof entry.category === "string")
+                  .map((entry) => ({
+                    id: String(entry.id || crypto.randomUUID()),
+                    group: GROUPS.includes(entry.group) ? entry.group : "기타",
+                    category: entry.category.trim(),
+                    quantity: toQuantity(entry.quantity, 0)
+                  }))
+              }))
+              .filter((item) => item.name);
+          } catch {
+            return [];
+          }
+        }
+
+        function saveState() {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        function toQuantity(value, fallback = 1) {
+          const parsed = Number.parseInt(value, 10);
+          return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+        }
+
+        function normalize(value) {
+          return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("ko-KR");
+        }
+
+        function totalForItem(item) {
+          return item.categories.reduce((sum, entry) => sum + entry.quantity, 0);
+        }
+
+        function getSummary() {
+          const groups = Object.fromEntries(GROUPS.map((group) => [group, new Map()]));
+          for (const item of state) {
+            for (const entry of item.categories) {
+              const map = groups[entry.group] || groups["기타"];
+              map.set(entry.category, (map.get(entry.category) || 0) + entry.quantity);
+            }
+          }
+          return groups;
+        }
+
+        function updateSuggestions() {
+          const options = SUGGESTIONS[els.group.value] || SUGGESTIONS["기타"];
+          els.suggestions.replaceChildren(
+            ...options.map((value) => {
+              const option = document.createElement("option");
+              option.value = value;
+              return option;
+            })
+          );
+        }
+
+        function setMessage(text, success = false) {
+          els.message.textContent = text;
+          els.message.classList.toggle("success", success);
+        }
+
+        function showToast(text) {
+          clearTimeout(toastTimer);
+          els.toast.textContent = text;
+          els.toast.classList.add("show");
+          toastTimer = setTimeout(() => els.toast.classList.remove("show"), 1800);
+        }
+
+        function addInventoryCount(input) {
+          const itemName = String(input.itemName || "").trim().replace(/\s+/g, " ");
+          const group = GROUPS.includes(input.group) ? input.group : "기타";
+          const category = String(input.category || "").trim().replace(/\s+/g, " ");
+          const quantity = toQuantity(input.quantity, 0);
+
+          if (!itemName) throw new Error("항목명을 입력해 주세요.");
+          if (!category) throw new Error("상세 분류를 입력해 주세요.");
+          if (quantity < 1) throw new Error("수량은 1 이상으로 입력해 주세요.");
+
+          let item = state.find((candidate) => normalize(candidate.name) === normalize(itemName));
+          if (!item) {
+            item = { id: crypto.randomUUID(), name: itemName, categories: [] };
+            state.unshift(item);
+          }
+
+          let entry = item.categories.find(
+            (candidate) => candidate.group === group && normalize(candidate.category) === normalize(category)
+          );
+          if (entry) {
+            entry.quantity += quantity;
+          } else {
+            entry = { id: crypto.randomUUID(), group, category, quantity };
+            item.categories.push(entry);
+          }
+
+          saveState();
+          render();
+          return {
+            itemName: item.name,
+            group: entry.group,
+            category: entry.category,
+            quantity: entry.quantity,
+            itemTotal: totalForItem(item)
+          };
+        }
+
+        function updateQuantity(itemId, categoryId, nextValue) {
+          const item = state.find((candidate) => candidate.id === itemId);
+          const entry = item?.categories.find((candidate) => candidate.id === categoryId);
+          if (!entry) return;
+          entry.quantity = Math.max(0, toQuantity(nextValue, entry.quantity));
+          saveState();
+          render();
+        }
+
+        function removeCategory(itemId, categoryId) {
+          const item = state.find((candidate) => candidate.id === itemId);
+          if (!item) return;
+          const entry = item.categories.find((candidate) => candidate.id === categoryId);
+          if (!entry) return;
+          if (!window.confirm(`“${entry.category}” 분류를 삭제할까요?`)) return;
+          item.categories = item.categories.filter((candidate) => candidate.id !== categoryId);
+          if (item.categories.length === 0) {
+            state = state.filter((candidate) => candidate.id !== itemId);
+          }
+          saveState();
+          render();
+        }
+
+        function removeItem(itemId) {
+          const item = state.find((candidate) => candidate.id === itemId);
+          if (!item || !window.confirm(`“${item.name}” 항목 전체를 삭제할까요?`)) return;
+          state = state.filter((candidate) => candidate.id !== itemId);
+          saveState();
+          render();
+        }
+
+        function render() {
+          const query = normalize(els.search.value || "");
+          const visible = query
+            ? state.filter((item) => normalize(item.name).includes(query))
+            : state;
+
+          els.itemList.replaceChildren(...visible.map(renderItem));
+          els.empty.classList.toggle("hidden", state.length > 0);
+          els.itemList.classList.toggle("hidden", state.length === 0);
+
+          if (state.length > 0 && visible.length === 0) {
+            const noResult = document.createElement("div");
+            noResult.className = "empty-state";
+            noResult.innerHTML = "<div><h3>검색 결과가 없습니다</h3><p>다른 항목명으로 검색해 주세요.</p></div>";
+            els.itemList.append(noResult);
+          }
+
+          renderSummary();
+          renderMetrics();
+        }
+
+        function renderItem(item) {
+          const card = document.createElement("article");
+          card.className = "item-card";
+          card.dataset.itemId = item.id;
+
+          const header = document.createElement("div");
+          header.className = "item-card__header";
+
+          const title = document.createElement("h3");
+          title.className = "item-name";
+          title.textContent = item.name;
+
+          const actions = document.createElement("div");
+          actions.className = "item-card__actions";
+
+          const total = document.createElement("span");
+          total.className = "item-total";
+          total.textContent = `총 ${totalForItem(item).toLocaleString("ko-KR")}개`;
+
+          const remove = document.createElement("button");
+          remove.className = "quiet-button";
+          remove.type = "button";
+          remove.textContent = "항목 삭제";
+          remove.addEventListener("click", () => removeItem(item.id));
+
+          actions.append(total, remove);
+          header.append(title, actions);
+
+          const list = document.createElement("div");
+          list.className = "classification-list";
+          list.append(...item.categories.map((entry) => renderCategory(item.id, entry)));
+          card.append(header, list);
+          return card;
+        }
+
+        function renderCategory(itemId, entry) {
+          const row = document.createElement("div");
+          row.className = "classification-row";
+
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.dataset.group = entry.group;
+          badge.textContent = entry.group;
+
+          const category = document.createElement("span");
+          category.className = "category-name";
+          category.textContent = entry.category;
+
+          const counter = document.createElement("div");
+          counter.className = "counter";
+
+          const minus = document.createElement("button");
+          minus.type = "button";
+          minus.setAttribute("aria-label", `${entry.category} 수량 1 감소`);
+          minus.textContent = "−";
+          minus.addEventListener("click", () => updateQuantity(itemId, entry.id, entry.quantity - 1));
+
+          const input = document.createElement("input");
+          input.type = "number";
+          input.min = "0";
+          input.step = "1";
+          input.inputMode = "numeric";
+          input.value = String(entry.quantity);
+          input.setAttribute("aria-label", `${entry.category} 수량`);
+          input.addEventListener("change", () => updateQuantity(itemId, entry.id, input.value));
+
+          const plus = document.createElement("button");
+          plus.type = "button";
+          plus.setAttribute("aria-label", `${entry.category} 수량 1 증가`);
+          plus.textContent = "+";
+          plus.addEventListener("click", () => updateQuantity(itemId, entry.id, entry.quantity + 1));
+
+          const remove = document.createElement("button");
+          remove.className = "remove-category";
+          remove.type = "button";
+          remove.setAttribute("aria-label", `${entry.category} 분류 삭제`);
+          remove.textContent = "×";
+          remove.addEventListener("click", () => removeCategory(itemId, entry.id));
+
+          counter.append(minus, input, plus, remove);
+          row.append(badge, category, counter);
+          return row;
+        }
+
+        function renderSummary() {
+          const summary = getSummary();
+          els.summary.replaceChildren(
+            ...GROUPS.map((group) => {
+              const entries = [...summary[group].entries()]
+                .filter(([, quantity]) => quantity > 0)
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko-KR"));
+              const groupTotal = entries.reduce((sum, [, quantity]) => sum + quantity, 0);
+
+              const section = document.createElement("section");
+              section.className = "summary-group";
+              const heading = document.createElement("div");
+              heading.className = "summary-group__title";
+              heading.innerHTML = `<strong>${group}</strong><span>${groupTotal.toLocaleString("ko-KR")}</span>`;
+              section.append(heading);
+
+              const detail = document.createElement("div");
+              detail.className = "summary-detail";
+              if (entries.length === 0) {
+                detail.innerHTML = "<span>등록된 분류 없음</span><span>—</span>";
+              } else {
+                for (const [name, quantity] of entries) {
+                  const label = document.createElement("span");
+                  label.textContent = name;
+                  const value = document.createElement("span");
+                  value.textContent = quantity.toLocaleString("ko-KR");
+                  detail.append(label, value);
+                }
+              }
+              section.append(detail);
+              return section;
+            })
+          );
+        }
+
+        function renderMetrics() {
+          const totalQuantity = state.reduce((sum, item) => sum + totalForItem(item), 0);
+          const totals = new Map();
+          for (const item of state) {
+            for (const entry of item.categories) {
+              totals.set(entry.category, (totals.get(entry.category) || 0) + entry.quantity);
+            }
+          }
+          const top = [...totals.entries()].sort((a, b) => b[1] - a[1])[0];
+
+          els.metricItems.textContent = state.length.toLocaleString("ko-KR");
+          els.metricQuantity.textContent = totalQuantity.toLocaleString("ko-KR");
+          els.metricTop.textContent = top ? top[0] : "—";
+          els.metricTopCaption.textContent = top
+            ? `${top[1].toLocaleString("ko-KR")}개로 가장 많습니다`
+            : "아직 입력된 수량이 없습니다";
+        }
+
+        els.form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          setMessage("");
+          try {
+            const result = addInventoryCount({
+              itemName: els.itemName.value,
+              group: els.group.value,
+              category: els.category.value,
+              quantity: els.quantity.value
+            });
+            setMessage(`${result.itemName}의 ${result.category} 수량이 ${result.quantity}개로 반영되었습니다.`, true);
+            els.category.value = "";
+            els.quantity.value = "1";
+            els.category.focus();
+          } catch (error) {
+            setMessage(error instanceof Error ? error.message : "입력값을 확인해 주세요.");
+          }
+        });
+
+        els.group.addEventListener("change", () => {
+          updateSuggestions();
+          if (!els.category.value) {
+            els.category.placeholder = `예: ${(SUGGESTIONS[els.group.value] || ["기타"])[0]}`;
+          }
+        });
+        els.search.addEventListener("input", render);
+
+        function registerWebMcpTools() {
+          const context = document.modelContext;
+          if (!context?.registerTool) return;
+
+          const controller = new AbortController();
+          const register = (tool) => {
+            try {
+              Promise.resolve(context.registerTool(tool, { signal: controller.signal })).catch(() => {});
+            } catch {
+              // The visible app remains fully functional when WebMCP is unavailable.
+            }
+          };
+
+          register({
+            name: "add_inventory_count",
+            title: "재고 수량 추가",
+            description: "항목명, 구분, 상세 분류와 수량을 입력해 현재 재고 집계에 추가합니다.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                itemName: { type: "string", minLength: 1 },
+                group: { type: "string", enum: GROUPS },
+                category: { type: "string", minLength: 1 },
+                quantity: { type: "integer", minimum: 1 }
+              },
+              required: ["itemName", "group", "category", "quantity"],
+              additionalProperties: false
+            },
+            annotations: { readOnlyHint: false, untrustedContentHint: false },
+            execute(input) {
+              const result = addInventoryCount(input || {});
+              showToast(`${result.itemName} · ${result.category} ${result.quantity}개`);
+              return result;
+            }
+          });
+
+          register({
+            name: "read_inventory_summary",
+            title: "재고 요약 확인",
+            description: "현재 항목 수, 전체 수량과 구분별 합계를 읽습니다.",
+            inputSchema: { type: "object", properties: {}, additionalProperties: false },
+            annotations: { readOnlyHint: true, untrustedContentHint: false },
+            execute() {
+              const summary = getSummary();
+              return {
+                itemCount: state.length,
+                totalQuantity: state.reduce((sum, item) => sum + totalForItem(item), 0),
+                groupTotals: Object.fromEntries(
+                  GROUPS.map((group) => [
+                    group,
+                    [...summary[group].values()].reduce((sum, quantity) => sum + quantity, 0)
+                  ])
+                )
+              };
+            }
+          });
+        }
+
+        updateSuggestions();
+        render();
+        registerWebMcpTools();
+      })();
+    </script>
+  </body>
+</html>
