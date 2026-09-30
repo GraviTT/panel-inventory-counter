@@ -184,6 +184,9 @@
       .quantity-adjust button { min-width: 44px; min-height: 44px; }
       .assembly-preview { padding: 11px 14px; background: #eef3fa; border-radius: 10px; color: var(--navy-soft); font-size: .83rem; overflow-wrap: anywhere; }
       .assembly-preview strong { margin-right: 8px; }
+      .optional-note { max-width: 100%; }
+      .optional-note label span { color: var(--muted); font-weight: 500; }
+      .category-note { display: block; margin-top: 5px; color: var(--muted); font-size: .78rem; font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
 
       .form-actions {
         grid-column: 1 / -1;
@@ -1096,6 +1099,10 @@
             <input id="quantity" name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" />
             </div><button type="button" class="secondary-button" data-adjust="1" aria-label="수량 1 증가">+</button></div>
           </section>
+          <div class="field optional-note">
+            <label for="note">비고 <span>(선택)</span></label>
+            <input id="note" name="note" maxlength="500" autocomplete="off" placeholder="필요한 경우 메모를 입력하세요. 예: 재검수 필요" />
+          </div>
           <div class="assembly-preview" id="assembly-preview" aria-live="polite"></div>
           <div class="form-actions">
             <span class="box-status" aria-live="polite">현재 <strong id="current-box">1번 박스</strong> 기록 중</span>
@@ -1258,6 +1265,7 @@
           grade: document.querySelector("#grade"),
           category: document.querySelector("#category"),
           quantity: document.querySelector("#quantity"),
+          note: document.querySelector("#note"),
           assemblySteps: document.querySelector("#assembly-steps"),
           assemblyPreview: document.querySelector("#assembly-preview"),
           voiceButton: document.querySelector("#voice-button"),
@@ -1324,6 +1332,7 @@
                       grade: normalizeGrade(entry.grade),
                       box: normalizeBoxNumber(entry.box),
                       category,
+                      note: typeof entry.note === "string" ? entry.note.trim().slice(0, 500) : "",
                       quantity: toQuantity(entry.quantity, 0)
                     };
                   })
@@ -1748,10 +1757,12 @@
           const grade = normalizeGrade(input.grade);
           const box = normalizeBoxNumber(input.box || currentBox);
           const quantity = toQuantity(input.quantity, 0);
+          const note = String(input.note ?? "").trim();
 
           if (!itemName) throw new Error("항목명을 입력해 주세요.");
           if (!category) throw new Error("상세 분류를 입력해 주세요.");
           if (quantity < 1) throw new Error("수량은 1 이상으로 입력해 주세요.");
+          if (note.length > 500) throw new Error("비고는 500자 이내로 입력해 주세요.");
 
           let item = state.find((candidate) => normalize(candidate.name) === normalize(itemName));
           if (!item) {
@@ -1765,12 +1776,13 @@
               candidate.year === year &&
               candidate.grade === grade &&
               candidate.box === box &&
-              normalize(candidate.category) === normalize(category)
+              normalize(candidate.category) === normalize(category) &&
+              (candidate.note || "") === note
           );
           if (entry) {
             entry.quantity += quantity;
           } else {
-            entry = { id: crypto.randomUUID(), group, year, grade, box, category, quantity };
+            entry = { id: crypto.randomUUID(), group, year, grade, box, category, quantity, note };
             item.categories.push(entry);
           }
 
@@ -1787,6 +1799,7 @@
             box: entry.box,
             category: entry.category,
             quantity: entry.quantity,
+            note: entry.note || "",
             itemTotal: totalForItem(item)
           };
         }
@@ -1896,6 +1909,12 @@
           const category = document.createElement("span");
           category.className = "category-name";
           category.textContent = entry.category;
+          if (entry.note) {
+            const note = document.createElement("small");
+            note.className = "category-note";
+            note.textContent = `비고: ${entry.note}`;
+            category.append(note);
+          }
 
           const counter = document.createElement("div");
           counter.className = "counter";
@@ -2078,6 +2097,7 @@
           els.grade.value = parsed.grade;
           els.category.value = parsed.category;
           els.quantity.value = String(parsed.quantity);
+          els.note.value = "";
           applyAutomaticGroup();
           updateSuggestions();
           setEntryStep(!parsed.itemName ? "itemName" : !parsed.category ? "category" : "quantity");
@@ -2160,7 +2180,7 @@
           return `<Cell${styleAttribute}><Data ss:Type="${type}">${escapeXml(value)}</Data></Cell>`;
         }
 
-        function excelSheet(name, headers, rows, total) {
+        function excelSheet(name, headers, rows, total, quantityColumn = headers.length - 1) {
           const header = `<Row>${headers.map((value) => excelCell(value, "String", "Header")).join("")}</Row>`;
           const body = rows
             .map(
@@ -2171,7 +2191,7 @@
                   .join("")}</Row>`
             )
             .join("");
-          const totalRow = `<Row>${excelCell("총 수량", "String", "Total")}<Cell ss:MergeAcross="${headers.length - 3}" ss:StyleID="Total"></Cell>${excelCell(total, "Number", "Total")}</Row>`;
+          const totalRow = `<Row>${excelCell("총 수량", "String", "Total")}<Cell ss:MergeAcross="${quantityColumn - 2}" ss:StyleID="Total"></Cell>${excelCell(total, "Number", "Total")}${Array.from({ length: headers.length - quantityColumn - 1 }, () => excelCell("", "String", "Total")).join("")}</Row>`;
           return `<Worksheet ss:Name="${escapeXml(name)}"><Table>${header}${body}${totalRow}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane></WorksheetOptions></Worksheet>`;
         }
 
@@ -2187,7 +2207,8 @@
                   entry.year === "없음" ? "" : entry.year,
                   entry.grade === "없음" ? "등급없음" : entry.grade,
                   entry.category,
-                  entry.quantity
+                  entry.quantity,
+                  entry.note || ""
                 ]
               }))
             )
@@ -2232,7 +2253,7 @@
             '<?mso-application progid="Excel.Sheet"?>',
             '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
             '<Styles><Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10"/></Style><Style ss:ID="Header"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#10172A" ss:Pattern="Solid"/></Style><Style ss:ID="Total"><Font ss:FontName="Arial" ss:Size="10" ss:Bold="1"/><Interior ss:Color="#E8FBF8" ss:Pattern="Solid"/></Style></Styles>',
-            excelSheet("재고 상세", ["박스", "항목명", "구분", "연도", "등급", "상세 분류", "수량"], detailRows, total),
+            excelSheet("재고 상세", ["박스", "항목명", "구분", "연도", "등급", "상세 분류", "수량", "비고"], detailRows, total, 6),
             excelSheet("분류 합계", ["구분", "연도", "등급", "상세 분류", "수량"], summaryRows, total),
             "</Workbook>"
           ].join("");
@@ -2329,11 +2350,13 @@
               year: els.year.value,
               grade: els.grade.value,
               category: els.category.value,
-              quantity: els.quantity.value
+              quantity: els.quantity.value,
+              note: els.note.value
             });
             setMessage(`${result.box}번 박스 · ${result.itemName}의 ${result.category} 수량이 ${result.quantity}개로 반영되었습니다.`, true);
             els.category.value = "";
             els.quantity.value = "1";
+            els.note.value = "";
             setEntryStep("category");
           } catch (error) {
             setMessage(error instanceof Error ? error.message : "입력값을 확인해 주세요.");
@@ -2364,6 +2387,7 @@
         els.category.addEventListener("input", () => { applyAutomaticGroup(); renderEntryAssembly(); });
         els.itemName.addEventListener("input", renderEntryAssembly);
         els.quantity.addEventListener("input", renderEntryAssembly);
+        els.note.addEventListener("input", renderEntryAssembly);
         els.search.addEventListener("input", render);
 
         function modelOptions() {
@@ -2448,7 +2472,7 @@
             hint.textContent = "위에서 첫 글자를 선택하면 해당 모델 목록이 표시됩니다. 목록에 없는 모델은 아래에서 직접 입력할 수 있습니다.";
             list.append(hint);
           }
-          els.assemblyPreview.textContent = `조립된 입력 · ${ENTRY_STEPS.map((step) => labels[step]).join(" → ")}`;
+          els.assemblyPreview.textContent = `조립된 입력 · ${ENTRY_STEPS.map((step) => labels[step]).join(" → ")}${els.note.value.trim() ? ` · 비고: ${els.note.value.trim()}` : ""}`;
         }
 
         function setEntryStep(step, focus = true) {
@@ -2527,7 +2551,8 @@
                 year: { type: "string", description: "2자리 연도 또는 없음" },
                 grade: { type: "string", enum: GRADE_INPUTS },
                 category: { type: "string", minLength: 1 },
-                quantity: { type: "integer", minimum: 1 }
+                quantity: { type: "integer", minimum: 1 },
+                note: { type: "string", maxLength: 500, description: "선택 사항인 비고" }
               },
               required: ["itemName", "group", "category", "quantity"],
               additionalProperties: false
