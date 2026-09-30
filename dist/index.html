@@ -490,6 +490,15 @@
         border-bottom: 0;
       }
 
+      .classification-row[data-box-recency="latest"] { background: #ffe69a; box-shadow: inset 4px 0 0 #cf9517; }
+      .classification-row[data-box-recency="previous"] { background: #fff8df; box-shadow: inset 4px 0 0 #ead7a0; }
+      .box-recency-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0 18px 14px; color: var(--muted); font-size: .78rem; }
+      .box-recency-legend span { display: inline-flex; align-items: center; gap: 6px; }
+      .box-recency-legend i { width: 14px; height: 14px; border: 1px solid #e0cd94; border-radius: 4px; }
+      .box-recency-legend .latest-color { background: #ffe69a; }
+      .box-recency-legend .previous-color { background: #fff8df; }
+      .undo-button { color: #8b5700; background: #fff8df; border-color: #dec98d; }
+
       .classification-meta {
         color: var(--muted);
         font-size: 0.77rem;
@@ -931,6 +940,8 @@
           grid-column: 1 / -1;
         }
 
+        .form-action-buttons .undo-button { grid-column: 1 / -1; }
+
         .voice-hint {
           margin-right: 16px;
           margin-left: 16px;
@@ -1110,6 +1121,7 @@
               <button class="secondary-button" id="reset-button" type="reset">입력 초기화</button>
               <button class="secondary-button" id="previous-box-button" type="button" disabled>이전 박스</button>
               <button class="secondary-button next-box-button" id="next-box-button" type="button">다음 박스</button>
+              <button class="secondary-button undo-button" id="undo-last-button" type="button" disabled>마지막 반영 취소</button>
               <button class="primary-button" type="submit">수량 반영</button>
             </div>
           </div>
@@ -1156,6 +1168,7 @@
               </button>
             </div>
           </div>
+          <div class="box-recency-legend" id="box-recency-legend" aria-live="polite" hidden></div>
           <div class="empty-state" id="empty-state">
             <div>
               <div class="empty-state__icon" aria-hidden="true">+</div>
@@ -1211,6 +1224,8 @@
         const CURRENT_BOX_KEY = "panel-inventory-counter-current-box-v1";
         const HISTORY_KEY = "panel-inventory-counter-history-v1";
         const HISTORY_BACKUP_KEY = "panel-inventory-counter-history-backup-v1";
+        const LAST_ADDITION_KEY = "panel-inventory-counter-last-addition-v1";
+        const LAST_ADDITION_BACKUP_KEY = "panel-inventory-counter-last-addition-backup-v1";
         const GROUPS = ["양품", "불량", "폐기", "없음", "기타"];
         const GRADES = ["Z", "P", "N", "없음"];
         const GRADE_INPUTS = [...GRADES, "등급없음"];
@@ -1272,6 +1287,8 @@
           resetButton: document.querySelector("#reset-button"),
           previousBoxButton: document.querySelector("#previous-box-button"),
           nextBoxButton: document.querySelector("#next-box-button"),
+          undoLastButton: document.querySelector("#undo-last-button"),
+          boxRecencyLegend: document.querySelector("#box-recency-legend"),
           currentBox: document.querySelector("#current-box"),
           exportButton: document.querySelector("#export-button"),
           clearAllButton: document.querySelector("#clear-all-button"),
@@ -1301,6 +1318,7 @@
         let state = loadState();
         let currentBox = loadCurrentBox();
         let history = loadHistory();
+        let lastAddition = loadLastAddition();
         const ENTRY_STEPS = ["itemName", "group", "year", "grade", "category", "quantity"];
         let activeEntryStep = "itemName";
         let activeModelPrefix = "G";
@@ -1333,7 +1351,8 @@
                       box: normalizeBoxNumber(entry.box),
                       category,
                       note: typeof entry.note === "string" ? entry.note.trim().slice(0, 500) : "",
-                      quantity: toQuantity(entry.quantity, 0)
+                      quantity: toQuantity(entry.quantity, 0),
+                      lastSavedOrder: Number.isSafeInteger(entry.lastSavedOrder) && entry.lastSavedOrder > 0 ? entry.lastSavedOrder : 0
                     };
                   })
               }))
@@ -1351,7 +1370,8 @@
             1
           );
           try {
-            return Math.max(highestRecordedBox, normalizeBoxNumber(localStorage.getItem(CURRENT_BOX_KEY)));
+            const savedBox = localStorage.getItem(CURRENT_BOX_KEY);
+            return savedBox == null ? highestRecordedBox : normalizeBoxNumber(savedBox);
           } catch {
             return highestRecordedBox;
           }
@@ -1431,6 +1451,9 @@
             const historyPayload = JSON.stringify(history);
             localStorage.setItem(HISTORY_KEY, historyPayload);
             localStorage.setItem(HISTORY_BACKUP_KEY, historyPayload);
+            const lastAdditionPayload = JSON.stringify(lastAddition);
+            localStorage.setItem(LAST_ADDITION_KEY, lastAdditionPayload);
+            localStorage.setItem(LAST_ADDITION_BACKUP_KEY, lastAdditionPayload);
             return true;
           } catch {
             setMessage("브라우저 저장에 실패했습니다. Excel로 내보내 기록을 보관해 주세요.");
@@ -1734,6 +1757,83 @@
           toastTimer = setTimeout(() => els.toast.classList.remove("show"), 1800);
         }
 
+        function canUndoLastAddition(addition = lastAddition) {
+          if (!addition || typeof addition.itemId !== "string" || typeof addition.entryId !== "string") return false;
+          if (typeof addition.existed !== "boolean") return false;
+          if (![addition.beforeQuantity, addition.afterQuantity, addition.addedQuantity, addition.beforeSavedOrder, addition.afterSavedOrder].every(Number.isSafeInteger)) return false;
+          if (addition.beforeQuantity < 0 || addition.addedQuantity < 1 || addition.beforeSavedOrder < 0 || addition.afterSavedOrder < 1) return false;
+          if (addition.beforeQuantity + addition.addedQuantity !== addition.afterQuantity || (!addition.existed && addition.beforeQuantity !== 0)) return false;
+          const entry = state.find((item) => item.id === addition.itemId)?.categories.find((row) => row.id === addition.entryId);
+          return Boolean(entry && entry.quantity === addition.afterQuantity && entry.lastSavedOrder === addition.afterSavedOrder);
+        }
+
+        function loadLastAddition() {
+          for (const key of [LAST_ADDITION_KEY, LAST_ADDITION_BACKUP_KEY]) {
+            try {
+              const raw = localStorage.getItem(key);
+              if (raw == null) continue;
+              const addition = JSON.parse(raw);
+              if (addition === null) return null;
+              if (canUndoLastAddition(addition)) return addition;
+            } catch {
+              // Only restore an undo operation whose saved target still matches.
+            }
+          }
+          return null;
+        }
+
+        function getRecentBoxes() {
+          const orders = new Map();
+          for (const item of state) {
+            for (const entry of item.categories) {
+              const box = normalizeBoxNumber(entry.box);
+              orders.set(box, Math.max(orders.get(box) || 0, entry.lastSavedOrder || 0));
+            }
+          }
+          return [...orders].sort(([boxA, orderA], [boxB, orderB]) => orderB - orderA || boxB - boxA).slice(0, 2).map(([box]) => box);
+        }
+
+        function nextSavedOrder() {
+          return state.reduce((highest, item) => item.categories.reduce((max, entry) => Math.max(max, entry.lastSavedOrder || 0), highest), 0) + 1;
+        }
+
+        function undoLastAdditionData() {
+          if (!canUndoLastAddition()) { lastAddition = null; saveState(); return null; }
+          const addition = lastAddition;
+          const item = state.find((candidate) => candidate.id === addition.itemId);
+          const entry = item.categories.find((candidate) => candidate.id === addition.entryId);
+          const result = { itemName: item.name, ...entry, quantity: addition.addedQuantity };
+          if (addition.existed) {
+            entry.quantity = addition.beforeQuantity;
+            entry.lastSavedOrder = addition.beforeSavedOrder;
+          } else {
+            item.categories = item.categories.filter((candidate) => candidate.id !== addition.entryId);
+            if (!item.categories.length) state = state.filter((candidate) => candidate.id !== addition.itemId);
+          }
+          currentBox = normalizeBoxNumber(entry.box);
+          lastAddition = null;
+          saveState();
+          return result;
+        }
+
+        function undoLastAddition() {
+          const result = undoLastAdditionData();
+          if (!result) { render(); setMessage("되돌릴 수 있는 수량 반영이 없습니다."); return false; }
+          els.itemName.value = result.itemName;
+          els.group.value = result.group;
+          els.year.value = result.year;
+          els.grade.value = result.grade;
+          els.category.value = result.category;
+          els.quantity.value = String(result.quantity);
+          els.note.value = result.note || "";
+          updateSuggestions();
+          setEntryStep("quantity");
+          render();
+          setMessage(`${result.box}번 박스 · ${result.itemName} · ${result.category}의 마지막 추가분 ${result.quantity}개를 취소했습니다. 입력을 수정해 다시 반영할 수 있습니다.`, true);
+          showToast("마지막 수량 반영을 취소했습니다.");
+          return true;
+        }
+
         function addInventoryCount(input) {
           const itemName = String(input.itemName || "").trim().replace(/\s+/g, " ");
           if (input.group != null && !GROUPS.includes(input.group)) {
@@ -1779,12 +1879,18 @@
               normalize(candidate.category) === normalize(category) &&
               (candidate.note || "") === note
           );
+          const existed = Boolean(entry);
+          const beforeQuantity = entry?.quantity || 0;
+          const beforeSavedOrder = entry?.lastSavedOrder || 0;
+          const afterSavedOrder = nextSavedOrder();
           if (entry) {
             entry.quantity += quantity;
           } else {
             entry = { id: crypto.randomUUID(), group, year, grade, box, category, quantity, note };
             item.categories.push(entry);
           }
+          entry.lastSavedOrder = afterSavedOrder;
+          lastAddition = { itemId: item.id, entryId: entry.id, existed, beforeQuantity, afterQuantity: entry.quantity, addedQuantity: quantity, beforeSavedOrder, afterSavedOrder };
 
           rememberHistory(item.name, group, entry.category);
           updateModelSuggestions();
@@ -1808,6 +1914,7 @@
           const item = state.find((candidate) => candidate.id === itemId);
           const entry = item?.categories.find((candidate) => candidate.id === categoryId);
           if (!entry) return;
+          if (lastAddition?.entryId === categoryId && lastAddition.itemId === itemId) lastAddition = null;
           entry.quantity = Math.max(0, toQuantity(nextValue, entry.quantity));
           saveState();
           render();
@@ -1819,6 +1926,7 @@
           const entry = item.categories.find((candidate) => candidate.id === categoryId);
           if (!entry) return;
           if (!window.confirm(`“${entry.category}” 분류를 삭제할까요?`)) return;
+          if (lastAddition?.entryId === categoryId && lastAddition.itemId === itemId) lastAddition = null;
           item.categories = item.categories.filter((candidate) => candidate.id !== categoryId);
           if (item.categories.length === 0) {
             state = state.filter((candidate) => candidate.id !== itemId);
@@ -1830,6 +1938,7 @@
         function removeItem(itemId) {
           const item = state.find((candidate) => candidate.id === itemId);
           if (!item || !window.confirm(`“${item.name}” 항목 전체를 삭제할까요?`)) return;
+          if (lastAddition?.itemId === itemId) lastAddition = null;
           state = state.filter((candidate) => candidate.id !== itemId);
           saveState();
           render();
@@ -1841,7 +1950,21 @@
             ? state.filter((item) => normalize(item.name).includes(query))
             : state;
 
-          els.itemList.replaceChildren(...visible.map(renderItem));
+          const recentBoxes = getRecentBoxes();
+          els.itemList.replaceChildren(...visible.map((item) => renderItem(item, recentBoxes)));
+          els.boxRecencyLegend.hidden = recentBoxes.length === 0;
+          els.boxRecencyLegend.replaceChildren(...recentBoxes.map((box, index) => {
+            const label = document.createElement("span");
+            const color = document.createElement("i");
+            color.className = index === 0 ? "latest-color" : "previous-color";
+            color.setAttribute("aria-hidden", "true");
+            label.append(color, `${index === 0 ? "최근 저장" : "직전 저장"}: ${box}번 박스`);
+            return label;
+          }));
+          els.undoLastButton.disabled = !canUndoLastAddition();
+          const undoItem = lastAddition && state.find((item) => item.id === lastAddition.itemId);
+          const undoEntry = undoItem?.categories.find((entry) => entry.id === lastAddition.entryId);
+          els.undoLastButton.title = canUndoLastAddition() ? `${undoEntry.box}번 박스 · ${undoItem.name} · ${undoEntry.category}의 마지막 추가분 ${lastAddition.addedQuantity}개 취소` : "되돌릴 수 있는 마지막 반영이 없습니다.";
           els.empty.classList.toggle("hidden", state.length > 0);
           els.itemList.classList.toggle("hidden", state.length === 0);
 
@@ -1858,7 +1981,7 @@
           els.previousBoxButton.disabled = currentBox <= 1;
         }
 
-        function renderItem(item) {
+        function renderItem(item, recentBoxes) {
           const card = document.createElement("article");
           card.className = "item-card";
           card.dataset.itemId = item.id;
@@ -1888,14 +2011,16 @@
 
           const list = document.createElement("div");
           list.className = "classification-list";
-          list.append(...item.categories.map((entry) => renderCategory(item.id, entry)));
+          list.append(...item.categories.map((entry) => renderCategory(item.id, entry, recentBoxes)));
           card.append(header, list);
           return card;
         }
 
-        function renderCategory(itemId, entry) {
+        function renderCategory(itemId, entry, recentBoxes) {
           const row = document.createElement("div");
           row.className = "classification-row";
+          const recency = recentBoxes.indexOf(normalizeBoxNumber(entry.box));
+          if (recency >= 0) row.dataset.boxRecency = recency === 0 ? "latest" : "previous";
 
           const badge = document.createElement("span");
           badge.className = "badge";
@@ -2301,6 +2426,7 @@
         function resetInventoryData() {
           state = [];
           currentBox = 1;
+          lastAddition = null;
           saveState();
           return true;
         }
@@ -2377,6 +2503,7 @@
         });
         els.previousBoxButton.addEventListener("click", returnToPreviousBox);
         els.nextBoxButton.addEventListener("click", advanceBox);
+        els.undoLastButton.addEventListener("click", undoLastAddition);
 
         els.group.addEventListener("change", () => {
           updateSuggestions();
@@ -2599,6 +2726,8 @@
           clearAllInventoryRecords,
           renameHistoryValue,
           removeHistoryValue,
+          undoLastAddition,
+          getRecentBoxes,
           getState: () => JSON.parse(JSON.stringify(state)),
           getHistory: () => JSON.parse(JSON.stringify(history))
         };
