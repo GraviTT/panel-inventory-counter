@@ -154,14 +154,47 @@
 
       .entry-form {
         display: grid;
-        grid-template-columns: minmax(165px, 1.4fr) minmax(105px, 0.72fr) minmax(105px, 0.68fr) minmax(105px, 0.68fr) minmax(150px, 1.2fr) minmax(80px, 0.48fr) auto;
+        grid-template-columns: minmax(165px, 1.4fr) minmax(105px, 0.72fr) minmax(105px, 0.68fr) minmax(105px, 0.68fr) minmax(150px, 1.2fr) minmax(80px, 0.48fr);
         align-items: end;
         gap: 12px;
         padding: 0 22px 14px;
       }
 
+      .form-actions {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding-top: 2px;
+      }
+
+      .box-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 13px;
+        color: var(--navy-soft);
+        background: #e8fbf8;
+        border-radius: 10px;
+        font-size: 0.82rem;
+        font-weight: 740;
+      }
+
+      .box-status strong {
+        color: var(--teal-dark);
+      }
+
+      .form-action-buttons {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
       .voice-button,
-      .export-button {
+      .export-button,
+      .secondary-button {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -184,9 +217,16 @@
       }
 
       .voice-button:hover,
-      .export-button:hover {
+      .export-button:hover,
+      .secondary-button:hover {
         color: var(--teal-dark);
         border-color: var(--teal);
+      }
+
+      .next-box-button {
+        color: var(--teal-dark);
+        background: #f2fffd;
+        border-color: #8fd9d3;
       }
 
       .voice-button[aria-pressed="true"] {
@@ -646,8 +686,18 @@
           grid-column: span 2;
         }
 
-        .primary-button {
-          align-self: end;
+        .form-actions {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .box-status,
+        .form-action-buttons {
+          width: 100%;
+        }
+
+        .form-action-buttons > button {
+          flex: 1;
         }
 
         .workspace {
@@ -698,6 +748,15 @@
         .entry-form .field:first-child,
         .entry-form .field:nth-child(5) {
           grid-column: auto;
+        }
+
+        .form-action-buttons {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .form-action-buttons .primary-button {
+          grid-column: 1 / -1;
         }
 
         .voice-hint {
@@ -763,7 +822,7 @@
           <p class="eyebrow">Inventory counter</p>
           <h1>패널 재고 카운터</h1>
         </div>
-        <p class="save-note">이 브라우저에 자동 저장됩니다</p>
+        <p class="save-note">새로고침·종료 후에도 이 브라우저에 자동 저장됩니다</p>
       </header>
 
       <section class="input-panel" aria-labelledby="entry-title">
@@ -818,7 +877,14 @@
             <label for="quantity">수량</label>
             <input id="quantity" name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" />
           </div>
-          <button class="primary-button" type="submit">수량 반영</button>
+          <div class="form-actions">
+            <span class="box-status" aria-live="polite">현재 <strong id="current-box">1번 박스</strong> 기록 중</span>
+            <div class="form-action-buttons">
+              <button class="secondary-button" id="reset-button" type="reset">입력 초기화</button>
+              <button class="secondary-button next-box-button" id="next-box-button" type="button">다음 박스</button>
+              <button class="primary-button" type="submit">수량 반영</button>
+            </div>
+          </div>
         </form>
         <p class="voice-hint">음성 예: “G150XTN03.0 불량 2025년 Z등급 이물 3개”</p>
         <p class="message" id="form-message" role="status" aria-live="polite"></p>
@@ -889,6 +955,8 @@
         "use strict";
 
         const STORAGE_KEY = "panel-inventory-counter-v1";
+        const STORAGE_BACKUP_KEY = "panel-inventory-counter-backup-v1";
+        const CURRENT_BOX_KEY = "panel-inventory-counter-current-box-v1";
         const GROUPS = ["양품", "불량", "폐기", "기타"];
         const GRADES = ["Z", "P", "N", "없음"];
         const GRADE_INPUTS = [...GRADES, "등급없음"];
@@ -926,6 +994,9 @@
           category: document.querySelector("#category"),
           quantity: document.querySelector("#quantity"),
           voiceButton: document.querySelector("#voice-button"),
+          resetButton: document.querySelector("#reset-button"),
+          nextBoxButton: document.querySelector("#next-box-button"),
+          currentBox: document.querySelector("#current-box"),
           exportButton: document.querySelector("#export-button"),
           suggestions: document.querySelector("#category-suggestions"),
           message: document.querySelector("#form-message"),
@@ -941,15 +1012,20 @@
         };
 
         let state = loadState();
+        let currentBox = loadCurrentBox();
         let toastTimer;
         let recognition;
         let isListening = false;
 
         function loadState() {
-          try {
-            const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-            if (!Array.isArray(parsed)) return [];
-            return parsed
+          const candidates = [STORAGE_KEY, STORAGE_BACKUP_KEY];
+          for (const key of candidates) {
+            try {
+              const raw = localStorage.getItem(key);
+              if (raw == null) continue;
+              const parsed = JSON.parse(raw);
+              if (!Array.isArray(parsed)) continue;
+              return parsed
               .filter((item) => item && typeof item.name === "string" && Array.isArray(item.categories))
               .map((item) => ({
                 id: String(item.id || crypto.randomUUID()),
@@ -961,18 +1037,42 @@
                     group: GROUPS.includes(entry.group) ? entry.group : "기타",
                     year: normalizeYear(entry.year),
                     grade: normalizeGrade(entry.grade),
+                    box: normalizeBoxNumber(entry.box),
                     category: entry.category.trim(),
                     quantity: toQuantity(entry.quantity, 0)
                   }))
               }))
               .filter((item) => item.name);
+            } catch {
+              // Try the backup copy when the primary value cannot be read.
+            }
+          }
+          return [];
+        }
+
+        function loadCurrentBox() {
+          const highestRecordedBox = state.reduce(
+            (highest, item) => Math.max(highest, ...item.categories.map((entry) => normalizeBoxNumber(entry.box))),
+            1
+          );
+          try {
+            return Math.max(highestRecordedBox, normalizeBoxNumber(localStorage.getItem(CURRENT_BOX_KEY)));
           } catch {
-            return [];
+            return highestRecordedBox;
           }
         }
 
         function saveState() {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          try {
+            const payload = JSON.stringify(state);
+            localStorage.setItem(STORAGE_KEY, payload);
+            localStorage.setItem(STORAGE_BACKUP_KEY, payload);
+            localStorage.setItem(CURRENT_BOX_KEY, String(currentBox));
+            return true;
+          } catch {
+            setMessage("브라우저 저장에 실패했습니다. Excel로 내보내 기록을 보관해 주세요.");
+            return false;
+          }
         }
 
         function toQuantity(value, fallback = 1) {
@@ -982,6 +1082,11 @@
 
         function normalize(value) {
           return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("ko-KR");
+        }
+
+        function normalizeBoxNumber(value) {
+          const box = Number.parseInt(value, 10);
+          return Number.isFinite(box) && box >= 1 ? box : 1;
         }
 
         function normalizeYear(value) {
@@ -1002,6 +1107,10 @@
           const year = entry.year === "없음" ? "연도 없음" : `${entry.year}년`;
           const grade = entry.grade === "없음" ? "등급없음" : `${entry.grade}등급`;
           return `${year} · ${grade}`;
+        }
+
+        function boxLabel(entry) {
+          return `${normalizeBoxNumber(entry.box)}번 박스`;
         }
 
         function totalForItem(item) {
@@ -1082,6 +1191,7 @@
           const group = input.group || "기타";
           const year = normalizedInputYear;
           const grade = normalizeGrade(input.grade);
+          const box = normalizeBoxNumber(input.box || currentBox);
           const category = String(input.category || "").trim().replace(/\s+/g, " ");
           const quantity = toQuantity(input.quantity, 0);
 
@@ -1100,12 +1210,13 @@
               candidate.group === group &&
               candidate.year === year &&
               candidate.grade === grade &&
+              candidate.box === box &&
               normalize(candidate.category) === normalize(category)
           );
           if (entry) {
             entry.quantity += quantity;
           } else {
-            entry = { id: crypto.randomUUID(), group, year, grade, category, quantity };
+            entry = { id: crypto.randomUUID(), group, year, grade, box, category, quantity };
             item.categories.push(entry);
           }
 
@@ -1116,6 +1227,7 @@
             group: entry.group,
             year: entry.year,
             grade: entry.grade,
+            box: entry.box,
             category: entry.category,
             quantity: entry.quantity,
             itemTotal: totalForItem(item)
@@ -1172,6 +1284,7 @@
 
           renderSummary();
           renderMetrics();
+          els.currentBox.textContent = `${currentBox}번 박스`;
         }
 
         function renderItem(item) {
@@ -1220,7 +1333,7 @@
 
           const meta = document.createElement("span");
           meta.className = "classification-meta";
-          meta.textContent = classificationLabel(entry);
+          meta.textContent = `${boxLabel(entry)} · ${classificationLabel(entry)}`;
 
           const category = document.createElement("span");
           category.className = "category-name";
@@ -1489,9 +1602,10 @@
           const header = `<Row>${headers.map((value) => excelCell(value, "String", "Header")).join("")}</Row>`;
           const body = rows
             .map(
-              (row) =>
-                `<Row>${row
-                  .map((value, index) => excelCell(value, index === row.length - 1 ? "Number" : "String"))
+              (row) => row == null
+                ? "<Row></Row>"
+                : `<Row>${row
+                  .map((value) => excelCell(value, typeof value === "number" ? "Number" : "String"))
                   .join("")}</Row>`
             )
             .join("");
@@ -1500,19 +1614,42 @@
         }
 
         function buildInventoryExcelXml() {
-          const detailRows = state
+          const detailRecords = state
             .flatMap((item) =>
-              item.categories.map((entry) => [
-                item.name,
-                entry.group,
-                entry.year === "없음" ? "" : entry.year,
-                entry.grade === "없음" ? "등급없음" : entry.grade,
-                entry.category,
-                entry.quantity
-              ])
+              item.categories.map((entry) => ({
+                box: normalizeBoxNumber(entry.box),
+                values: [
+                  normalizeBoxNumber(entry.box),
+                  item.name,
+                  entry.group,
+                  entry.year === "없음" ? "" : entry.year,
+                  entry.grade === "없음" ? "등급없음" : entry.grade,
+                  entry.category,
+                  entry.quantity
+                ]
+              }))
             )
-            .sort((a, b) => a[0].localeCompare(b[0], "ko-KR") || a[1].localeCompare(b[1], "ko-KR"));
-          if (!detailRows.length) return null;
+            .sort(
+              (a, b) =>
+                a.box - b.box ||
+                a.values[1].localeCompare(b.values[1], "ko-KR") ||
+                a.values[2].localeCompare(b.values[2], "ko-KR")
+            );
+          if (!detailRecords.length) return null;
+
+          const detailRows = [];
+          let previousBox = null;
+          for (const record of detailRecords) {
+            if (previousBox != null && record.box !== previousBox) {
+              const blankRows = Math.max(1, record.box - previousBox);
+              for (let index = 0; index < blankRows; index += 1) detailRows.push(null);
+            }
+            detailRows.push(record.values);
+            previousBox = record.box;
+          }
+          if (previousBox != null && currentBox > previousBox) {
+            for (let index = previousBox; index < currentBox; index += 1) detailRows.push(null);
+          }
 
           const summary = getSummary();
           const summaryRows = GROUPS.flatMap((group) =>
@@ -1526,19 +1663,43 @@
                 entry.quantity
               ])
           );
-          const total = detailRows.reduce((sum, row) => sum + row[5], 0);
+          const total = detailRecords.reduce((sum, record) => sum + record.values[6], 0);
 
           const xml = [
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<?mso-application progid="Excel.Sheet"?>',
             '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
             '<Styles><Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10"/></Style><Style ss:ID="Header"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#10172A" ss:Pattern="Solid"/></Style><Style ss:ID="Total"><Font ss:FontName="Arial" ss:Size="10" ss:Bold="1"/><Interior ss:Color="#E8FBF8" ss:Pattern="Solid"/></Style></Styles>',
-            excelSheet("재고 상세", ["항목명", "구분", "연도", "등급", "상세 분류", "수량"], detailRows, total),
+            excelSheet("재고 상세", ["박스", "항목명", "구분", "연도", "등급", "상세 분류", "수량"], detailRows, total),
             excelSheet("분류 합계", ["구분", "연도", "등급", "상세 분류", "수량"], summaryRows, total),
             "</Workbook>"
           ].join("");
 
-          return { xml, total, detailRowCount: detailRows.length, summaryRowCount: summaryRows.length };
+          return {
+            xml,
+            total,
+            detailRowCount: detailRecords.length,
+            blankRowCount: detailRows.filter((row) => row == null).length,
+            summaryRowCount: summaryRows.length
+          };
+        }
+
+        function resetEntryForm(options = {}) {
+          els.form.reset();
+          els.year.value = "없음";
+          els.grade.value = "없음";
+          updateSuggestions();
+          setMessage("");
+          if (options.focus !== false) els.itemName.focus();
+        }
+
+        function advanceBox() {
+          currentBox += 1;
+          saveState();
+          resetEntryForm();
+          render();
+          setMessage(`${currentBox}번 박스 기록을 시작합니다.`, true);
+          showToast(`${currentBox}번 박스로 이동했습니다.`);
         }
 
         function exportInventoryExcel() {
@@ -1570,7 +1731,7 @@
               category: els.category.value,
               quantity: els.quantity.value
             });
-            setMessage(`${result.itemName}의 ${result.category} 수량이 ${result.quantity}개로 반영되었습니다.`, true);
+            setMessage(`${result.box}번 박스 · ${result.itemName}의 ${result.category} 수량이 ${result.quantity}개로 반영되었습니다.`, true);
             els.category.value = "";
             els.quantity.value = "1";
             els.category.focus();
@@ -1580,6 +1741,13 @@
         });
 
         els.exportButton.addEventListener("click", exportInventoryExcel);
+        els.resetButton.addEventListener("click", () => {
+          requestAnimationFrame(() => {
+            resetEntryForm();
+            showToast("입력란을 초기화했습니다.");
+          });
+        });
+        els.nextBoxButton.addEventListener("click", advanceBox);
 
         els.group.addEventListener("change", () => {
           updateSuggestions();
@@ -1605,7 +1773,7 @@
           register({
             name: "add_inventory_count",
             title: "재고 수량 추가",
-            description: "항목명, 구분, 연도, 등급, 상세 분류와 수량을 입력해 현재 재고 집계에 추가합니다. 연도와 등급을 생략하면 없음으로 처리합니다.",
+            description: "항목명, 구분, 연도, 등급, 상세 분류와 수량을 현재 박스의 재고 집계에 추가합니다. 연도와 등급을 생략하면 없음으로 처리합니다.",
             inputSchema: {
               type: "object",
               properties: {
@@ -1638,6 +1806,7 @@
               return {
                 itemCount: state.length,
                 totalQuantity: state.reduce((sum, item) => sum + totalForItem(item), 0),
+                currentBox,
                 groupTotals: Object.fromEntries(
                   GROUPS.map((group) => [
                     group,
@@ -1653,14 +1822,21 @@
           parseSpeechTranscript,
           applyVoiceTranscript,
           buildInventoryExcelXml,
+          advanceBox,
+          resetEntryForm,
           getState: () => JSON.parse(JSON.stringify(state))
         };
 
         populateYears();
         updateSuggestions();
         setupVoiceInput();
+        saveState();
         render();
         registerWebMcpTools();
+        window.addEventListener("pagehide", saveState);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden") saveState();
+        });
       })();
     </script>
   </body>
