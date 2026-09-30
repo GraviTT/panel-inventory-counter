@@ -169,6 +169,9 @@
       .assembly-panel h3 { margin: 0 0 5px; font-size: 1rem; }
       .assembly-panel p { margin: 0 0 14px; color: var(--muted); font-size: .8rem; }
       .choice-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 230px; overflow-y: auto; margin-bottom: 14px; }
+      .model-prefix-list { max-height: none; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+      .model-prefix-list .choice-button { min-width: 76px; }
+      .model-choice-caption { margin: 0 0 10px !important; font-weight: 700; color: var(--navy-soft) !important; }
       .choice-button { padding: 11px 16px; color: var(--navy-soft); background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; font-size: .87rem; font-weight: 700; }
       .choice-button:hover, .choice-button[aria-pressed="true"] { color: var(--teal-dark); background: #e8fbf8; border-color: var(--teal); }
       .direct-entry { display: flex; gap: 8px; align-items: end; max-width: 550px; }
@@ -1029,7 +1032,9 @@
           </nav>
           <section class="assembly-panel" data-panel="itemName" aria-labelledby="model-step-title">
             <h3 id="model-step-title">항목명을 선택하세요</h3>
-            <p>기록된 모델명을 누르거나 새 모델명을 입력하세요.</p>
+            <p>첫 글자(G, M 등)를 먼저 누른 후 모델명을 선택하세요. 기본 모델 31개와 기존 선택 기록이 함께 표시됩니다.</p>
+            <div class="choice-list model-prefix-list" id="model-prefix-list" aria-label="모델 첫 글자 선택"></div>
+            <p class="model-choice-caption" id="model-choice-caption" aria-live="polite">먼저 첫 글자를 선택하세요.</p>
             <div class="choice-list" data-choices="itemName" aria-label="항목명 선택 목록"></div>
             <div class="direct-entry"><div class="field">
             <label for="item-name">항목명</label>
@@ -1199,6 +1204,14 @@
         const GROUPS = ["양품", "불량", "폐기", "없음", "기타"];
         const GRADES = ["Z", "P", "N", "없음"];
         const GRADE_INPUTS = [...GRADES, "등급없음"];
+        const DEFAULT_MODELS = [
+          "M121GNX2", "G133BI", "G150XTN03.0", "G150XTN03.1", "G150XTN03.4", "G150XTN03.5",
+          "G150HTN02.0", "G150XNE-L03", "HM150X01-101", "DV150X0M-N10", "LQ150X1LX85",
+          "G156XTN01.0", "M156HTN02.0", "G156BGE-L03", "M170ETN01.1", "M170ETN02.0",
+          "M190ETN01.0", "M195RTN01.0", "LM195WD2 SL A1", "G215HAN01.3", "G215HCJ-L01",
+          "M215HJJ-L30", "P215HAN01.1", "T215HVN01.1", "M238HVN02.0", "LM238WF1-SLK1",
+          "P270HVN01.0", "P270HVN02.0", "M270HAN01.0", "M270HAN01.1", "M270HVN02.0"
+        ];
         const SUGGESTIONS = {
           양품: ["양품"],
           불량: [
@@ -1258,6 +1271,8 @@
           historyModelCount: document.querySelector("#history-model-count"),
           historyCategoryLists: document.querySelector("#history-category-lists"),
           modelSuggestions: document.querySelector("#model-suggestions"),
+          modelPrefixList: document.querySelector("#model-prefix-list"),
+          modelChoiceCaption: document.querySelector("#model-choice-caption"),
           suggestions: document.querySelector("#category-suggestions"),
           message: document.querySelector("#form-message"),
           search: document.querySelector("#search"),
@@ -1276,6 +1291,7 @@
         let history = loadHistory();
         const ENTRY_STEPS = ["itemName", "group", "year", "grade", "category", "quantity"];
         let activeEntryStep = "itemName";
+        let activeModelPrefix = "";
         let toastTimer;
         let recognition;
         let isListening = false;
@@ -1500,7 +1516,7 @@
 
         function updateModelSuggestions() {
           els.modelSuggestions.replaceChildren(
-            ...history.models.map((value) => {
+            ...modelOptions().map((value) => {
               const option = document.createElement("option");
               option.value = value;
               return option;
@@ -2228,12 +2244,13 @@
 
         function resetEntryForm(options = {}) {
           els.form.reset();
+          activeModelPrefix = "";
           els.year.value = "없음";
           els.grade.value = "없음";
           updateSuggestions();
           setMessage("");
           setEntryStep("itemName", false);
-          if (options.focus !== false) els.itemName.focus();
+          if (options.focus !== false) els.modelPrefixList.querySelector(".choice-button")?.focus({ preventScroll: true });
         }
 
         function changeBox(nextBox) {
@@ -2345,8 +2362,38 @@
         els.quantity.addEventListener("input", renderEntryAssembly);
         els.search.addEventListener("input", render);
 
+        function modelOptions() {
+          const seen = new Set();
+          return [...history.models, ...DEFAULT_MODELS].filter((value) => {
+            const key = normalize(value);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        }
+
+        function modelPrefix(value) {
+          return Array.from(String(value).trim().toLocaleUpperCase("ko-KR"))[0] || "";
+        }
+
+        function renderModelPrefixes() {
+          const counts = new Map();
+          modelOptions().forEach((value) => { const prefix = modelPrefix(value); counts.set(prefix, (counts.get(prefix) || 0) + 1); });
+          els.modelPrefixList.replaceChildren(...[...counts].sort(([a], [b]) => a.localeCompare(b, "ko-KR")).map(([prefix, count]) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "choice-button";
+            button.dataset.modelPrefix = prefix;
+            button.textContent = `${prefix} · ${count}개`;
+            button.setAttribute("aria-label", `${prefix}로 시작하는 모델 ${count}개`);
+            button.setAttribute("aria-pressed", String(prefix === activeModelPrefix));
+            return button;
+          }));
+          els.modelChoiceCaption.textContent = activeModelPrefix ? `${activeModelPrefix}로 시작하는 모델 · ${counts.get(activeModelPrefix) || 0}개` : "먼저 첫 글자를 선택하세요.";
+        }
+
         function entryChoices(step) {
-          if (step === "itemName") return history.models.map((value) => ({ value, label: value }));
+          if (step === "itemName") return modelOptions().filter((value) => activeModelPrefix && modelPrefix(value) === activeModelPrefix).map((value) => ({ value, label: value }));
           if (step === "quantity") return [1, 2, 3, 5, 10, 20, 50, 100].map((value) => ({ value: String(value), label: `${value}개` }));
           if (step !== "category") return [...els[step].options].map((option) => ({ value: option.value, label: step === "year" && option.value === "없음" ? "없음" : option.textContent }));
           const values = [];
@@ -2363,6 +2410,7 @@
         }
 
         function renderEntryAssembly() {
+          if (activeEntryStep === "itemName") renderModelPrefixes();
           const labels = {
             itemName: els.itemName.value.trim() || "선택해 주세요",
             group: groupLabel(els.group.value),
@@ -2387,9 +2435,9 @@
             button.setAttribute("aria-pressed", String(els[activeEntryStep].value === value));
             return button;
           }));
-          if (activeEntryStep === "itemName" && history.models.length === 0) {
+          if (activeEntryStep === "itemName" && !activeModelPrefix) {
             const hint = document.createElement("span");
-            hint.textContent = "아직 저장된 모델명이 없습니다. 첫 모델명을 입력해 주세요.";
+            hint.textContent = "위에서 첫 글자를 선택하면 해당 모델 목록이 표시됩니다. 목록에 없는 모델은 아래에서 직접 입력할 수 있습니다.";
             list.append(hint);
           }
           els.assemblyPreview.textContent = `조립된 입력 · ${ENTRY_STEPS.map((step) => labels[step]).join(" → ")}`;
@@ -2397,11 +2445,13 @@
 
         function setEntryStep(step, focus = true) {
           if (!ENTRY_STEPS.includes(step)) return;
+          if (step === "itemName" && activeEntryStep !== "itemName" && els.itemName.value.trim()) activeModelPrefix = modelPrefix(els.itemName.value);
           activeEntryStep = step;
           renderEntryAssembly();
           if (focus) {
             const panel = document.querySelector(`[data-panel="${step}"]`);
-            (panel.querySelector(".choice-button") || panel.querySelector("input"))?.focus({ preventScroll: true });
+            const focusTarget = step === "itemName" && !activeModelPrefix ? els.modelPrefixList.querySelector(".choice-button") : panel.querySelector('[data-choices] .choice-button');
+            (focusTarget || panel.querySelector("input"))?.focus({ preventScroll: true });
           }
         }
 
@@ -2409,6 +2459,7 @@
           const cleaned = String(value).trim().replace(/\s+/g, " ");
           if (!cleaned) { setMessage(step === "itemName" ? "항목명을 입력해 주세요." : "상세 분류를 입력해 주세요."); els[step].focus(); return; }
           els[step].value = cleaned;
+          if (step === "itemName") activeModelPrefix = modelPrefix(cleaned);
           if (step === "category") applyAutomaticGroup();
           if (step !== "category") setMessage("");
           if (step === "group") { updateSuggestions(); applyAutomaticGroup(); }
@@ -2421,6 +2472,12 @@
           if (button) setEntryStep(button.dataset.step);
         });
         els.form.addEventListener("click", (event) => {
+          const prefix = event.target.closest("[data-model-prefix]");
+          if (prefix) {
+            activeModelPrefix = prefix.dataset.modelPrefix;
+            renderEntryAssembly();
+            document.querySelector('[data-choices="itemName"] .choice-button')?.focus({ preventScroll: true });
+          }
           const choice = event.target.closest("[data-choice]");
           if (choice) selectEntryValue(activeEntryStep, choice.dataset.choice);
           const confirm = event.target.closest("[data-confirm]");
