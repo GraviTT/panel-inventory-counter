@@ -236,7 +236,8 @@
       }
 
       .voice-button:disabled,
-      .export-button:disabled {
+      .export-button:disabled,
+      .secondary-button:disabled {
         cursor: not-allowed;
         opacity: 0.5;
       }
@@ -752,7 +753,7 @@
 
         .form-action-buttons {
           display: grid;
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: repeat(3, 1fr);
         }
 
         .form-action-buttons .primary-button {
@@ -881,6 +882,7 @@
             <span class="box-status" aria-live="polite">현재 <strong id="current-box">1번 박스</strong> 기록 중</span>
             <div class="form-action-buttons">
               <button class="secondary-button" id="reset-button" type="reset">입력 초기화</button>
+              <button class="secondary-button" id="previous-box-button" type="button" disabled>이전 박스</button>
               <button class="secondary-button next-box-button" id="next-box-button" type="button">다음 박스</button>
               <button class="primary-button" type="submit">수량 반영</button>
             </div>
@@ -995,6 +997,7 @@
           quantity: document.querySelector("#quantity"),
           voiceButton: document.querySelector("#voice-button"),
           resetButton: document.querySelector("#reset-button"),
+          previousBoxButton: document.querySelector("#previous-box-button"),
           nextBoxButton: document.querySelector("#next-box-button"),
           currentBox: document.querySelector("#current-box"),
           exportButton: document.querySelector("#export-button"),
@@ -1285,6 +1288,7 @@
           renderSummary();
           renderMetrics();
           els.currentBox.textContent = `${currentBox}번 박스`;
+          els.previousBoxButton.disabled = currentBox <= 1;
         }
 
         function renderItem(item) {
@@ -1693,13 +1697,24 @@
           if (options.focus !== false) els.itemName.focus();
         }
 
-        function advanceBox() {
-          currentBox += 1;
+        function changeBox(nextBox) {
+          const targetBox = normalizeBoxNumber(nextBox);
+          if (targetBox === currentBox) return false;
+          currentBox = targetBox;
           saveState();
           resetEntryForm();
           render();
           setMessage(`${currentBox}번 박스 기록을 시작합니다.`, true);
           showToast(`${currentBox}번 박스로 이동했습니다.`);
+          return true;
+        }
+
+        function advanceBox() {
+          return changeBox(currentBox + 1);
+        }
+
+        function returnToPreviousBox() {
+          return changeBox(currentBox - 1);
         }
 
         function exportInventoryExcel() {
@@ -1747,6 +1762,7 @@
             showToast("입력란을 초기화했습니다.");
           });
         });
+        els.previousBoxButton.addEventListener("click", returnToPreviousBox);
         els.nextBoxButton.addEventListener("click", advanceBox);
 
         els.group.addEventListener("change", () => {
@@ -1823,6 +1839,7 @@
           applyVoiceTranscript,
           buildInventoryExcelXml,
           advanceBox,
+          returnToPreviousBox,
           resetEntryForm,
           getState: () => JSON.parse(JSON.stringify(state))
         };
