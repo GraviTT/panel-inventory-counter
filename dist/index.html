@@ -153,12 +153,31 @@
       }
 
       .entry-form {
-        display: grid;
-        grid-template-columns: minmax(165px, 1.4fr) minmax(105px, 0.72fr) minmax(105px, 0.68fr) minmax(105px, 0.68fr) minmax(150px, 1.2fr) minmax(80px, 0.48fr);
-        align-items: end;
-        gap: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
         padding: 0 22px 14px;
       }
+
+      [hidden] { display: none !important; }
+      .assembly-steps { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr) 1.4fr .8fr; gap: 8px; }
+      .assembly-step { min-width: 0; padding: 12px; text-align: left; background: #f6f8fb; border: 1px solid var(--line); border-radius: 12px; }
+      .assembly-step small { display: block; margin-bottom: 5px; color: var(--muted); font-size: .74rem; }
+      .assembly-step strong { display: block; overflow: hidden; text-overflow: ellipsis; font-size: .86rem; }
+      .assembly-step[aria-current="step"] { background: #e8fbf8; border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
+      .assembly-panel { padding: 18px; background: #fafbfd; border: 1px solid var(--line); border-radius: 12px; }
+      .assembly-panel h3 { margin: 0 0 5px; font-size: 1rem; }
+      .assembly-panel p { margin: 0 0 14px; color: var(--muted); font-size: .8rem; }
+      .choice-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 230px; overflow-y: auto; margin-bottom: 14px; }
+      .choice-button { padding: 11px 16px; color: var(--navy-soft); background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; font-size: .87rem; font-weight: 700; }
+      .choice-button:hover, .choice-button[aria-pressed="true"] { color: var(--teal-dark); background: #e8fbf8; border-color: var(--teal); }
+      .direct-entry { display: flex; gap: 8px; align-items: end; max-width: 550px; }
+      .direct-entry .field { flex: 1; min-width: 0; }
+      .quantity-adjust { display: flex; align-items: end; gap: 8px; max-width: 340px; }
+      .quantity-adjust .field { flex: 1; }
+      .quantity-adjust button { min-width: 44px; min-height: 44px; }
+      .assembly-preview { padding: 11px 14px; background: #eef3fa; border-radius: 10px; color: var(--navy-soft); font-size: .83rem; overflow-wrap: anywhere; }
+      .assembly-preview strong { margin-right: 8px; }
 
       .form-actions {
         grid-column: 1 / -1;
@@ -817,6 +836,8 @@
           grid-template-columns: 1fr 1fr;
         }
 
+        .assembly-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
         .entry-form .field:first-child,
         .entry-form .field:nth-child(5) {
           grid-column: span 2;
@@ -880,6 +901,12 @@
           grid-template-columns: 1fr;
           padding: 0 16px 18px;
         }
+
+        .assembly-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .assembly-panel { padding: 14px; }
+        .assembly-step { padding: 10px; }
+        .choice-button { padding: 11px 13px; }
+        .direct-entry { align-items: stretch; flex-direction: column; }
 
         .entry-form .field:first-child,
         .entry-form .field:nth-child(5) {
@@ -992,12 +1019,28 @@
           </button>
         </div>
         <form class="entry-form" id="entry-form" novalidate>
-          <div class="field">
+          <nav class="assembly-steps" id="assembly-steps" aria-label="입력 조립 단계">
+            <button type="button" class="assembly-step" data-step="itemName"><small>1 · 항목명</small><strong>선택해 주세요</strong></button>
+            <button type="button" class="assembly-step" data-step="group"><small>2 · 구분</small><strong>불량</strong></button>
+            <button type="button" class="assembly-step" data-step="year"><small>3 · 연도</small><strong>없음</strong></button>
+            <button type="button" class="assembly-step" data-step="grade"><small>4 · 등급</small><strong>없음</strong></button>
+            <button type="button" class="assembly-step" data-step="category"><small>5 · 상세 분류</small><strong>선택해 주세요</strong></button>
+            <button type="button" class="assembly-step" data-step="quantity"><small>6 · 수량</small><strong>1개</strong></button>
+          </nav>
+          <section class="assembly-panel" data-panel="itemName" aria-labelledby="model-step-title">
+            <h3 id="model-step-title">항목명을 선택하세요</h3>
+            <p>기록된 모델명을 누르거나 새 모델명을 입력하세요.</p>
+            <div class="choice-list" data-choices="itemName" aria-label="항목명 선택 목록"></div>
+            <div class="direct-entry"><div class="field">
             <label for="item-name">항목명</label>
             <input id="item-name" name="itemName" list="model-suggestions" autocomplete="off" placeholder="예: G150XTN03.0" />
             <datalist id="model-suggestions"></datalist>
-          </div>
-          <div class="field">
+            </div><button type="button" class="secondary-button" data-confirm="itemName">항목명 선택</button></div>
+          </section>
+          <section class="assembly-panel" data-panel="group" hidden>
+            <h3>구분을 선택하세요</h3><p>상세 분류에 자동 구분 규칙이 있으면 그 규칙이 우선 적용됩니다.</p>
+            <div class="choice-list" data-choices="group" aria-label="구분 선택 목록"></div>
+          <div class="field" hidden>
             <label for="group">구분</label>
             <select id="group" name="group">
               <option value="양품">양품</option>
@@ -1006,14 +1049,20 @@
               <option value="없음">구분 없음</option>
               <option value="기타">기타</option>
             </select>
-          </div>
-          <div class="field">
+          </div></section>
+          <section class="assembly-panel" data-panel="year" hidden>
+            <h3>연도를 선택하세요</h3><p>연도가 없으면 ‘없음’을 선택하세요.</p>
+            <div class="choice-list" data-choices="year" aria-label="연도 선택 목록"></div>
+          <div class="field" hidden>
             <label for="year">연도</label>
             <select id="year" name="year">
               <option value="없음" selected>연도 없음</option>
             </select>
-          </div>
-          <div class="field">
+          </div></section>
+          <section class="assembly-panel" data-panel="grade" hidden>
+            <h3>등급을 선택하세요</h3><p>Z, P, N 또는 등급없음을 선택하세요.</p>
+            <div class="choice-list" data-choices="grade" aria-label="등급 선택 목록"></div>
+          <div class="field" hidden>
             <label for="grade">등급</label>
             <select id="grade" name="grade">
               <option value="Z">Z</option>
@@ -1021,16 +1070,25 @@
               <option value="N">N</option>
               <option value="없음" selected>등급없음</option>
             </select>
-          </div>
-          <div class="field">
+          </div></section>
+          <section class="assembly-panel" data-panel="category" hidden>
+            <h3>상세 분류를 선택하세요</h3><p>현재 구분의 목록이 먼저 표시됩니다. 분류를 선택하면 불량·폐기·구분 없음이 자동 적용됩니다.</p>
+            <div class="choice-list" data-choices="category" aria-label="상세 분류 선택 목록"></div>
+            <div class="direct-entry"><div class="field">
             <label for="category">상세 분류</label>
             <input id="category" name="category" list="category-suggestions" autocomplete="off" placeholder="예: 이물, 파손" />
             <datalist id="category-suggestions"></datalist>
-          </div>
-          <div class="field">
+            </div><button type="button" class="secondary-button" data-confirm="category">분류 선택</button></div>
+          </section>
+          <section class="assembly-panel" data-panel="quantity" hidden>
+            <h3>수량을 선택하고 반영하세요</h3><p>숫자를 눌러 선택하거나 직접 입력하세요. 선택만으로 기록되지 않습니다.</p>
+            <div class="choice-list" data-choices="quantity" aria-label="수량 선택 목록"></div>
+            <div class="quantity-adjust"><button type="button" class="secondary-button" data-adjust="-1" aria-label="수량 1 감소">−</button><div class="field">
             <label for="quantity">수량</label>
             <input id="quantity" name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" />
-          </div>
+            </div><button type="button" class="secondary-button" data-adjust="1" aria-label="수량 1 증가">+</button></div>
+          </section>
+          <div class="assembly-preview" id="assembly-preview" aria-live="polite"></div>
           <div class="form-actions">
             <span class="box-status" aria-live="polite">현재 <strong id="current-box">1번 박스</strong> 기록 중</span>
             <div class="form-action-buttons">
@@ -1041,7 +1099,7 @@
             </div>
           </div>
         </form>
-        <p class="voice-hint">입력란을 누르면 이전 모델명·분류를 다시 선택할 수 있습니다. 음성 예: “G150XTN03.0 불량 25년 Z등급 이물 3개”</p>
+        <p class="voice-hint">상단의 선택값을 누르면 언제든 수정할 수 있습니다. 반영 후에는 상세 분류부터 이어서 입력합니다. 음성 예: “G150XTN03.0 불량 25년 Z등급 이물 3개”</p>
         <p class="message" id="form-message" role="status" aria-live="polite"></p>
       </section>
 
@@ -1183,6 +1241,8 @@
           grade: document.querySelector("#grade"),
           category: document.querySelector("#category"),
           quantity: document.querySelector("#quantity"),
+          assemblySteps: document.querySelector("#assembly-steps"),
+          assemblyPreview: document.querySelector("#assembly-preview"),
           voiceButton: document.querySelector("#voice-button"),
           resetButton: document.querySelector("#reset-button"),
           previousBoxButton: document.querySelector("#previous-box-button"),
@@ -1214,6 +1274,8 @@
         let state = loadState();
         let currentBox = loadCurrentBox();
         let history = loadHistory();
+        const ENTRY_STEPS = ["itemName", "group", "year", "grade", "category", "quantity"];
+        let activeEntryStep = "itemName";
         let toastTimer;
         let recognition;
         let isListening = false;
@@ -1444,6 +1506,7 @@
               return option;
             })
           );
+          renderEntryAssembly();
         }
 
         function updateSuggestions() {
@@ -1458,6 +1521,7 @@
               return option;
             })
           );
+          renderEntryAssembly();
         }
 
         function applyAutomaticGroup() {
@@ -1996,6 +2060,7 @@
           els.quantity.value = String(parsed.quantity);
           applyAutomaticGroup();
           updateSuggestions();
+          setEntryStep(!parsed.itemName ? "itemName" : !parsed.category ? "category" : "quantity");
 
           const year = parsed.year === "없음" ? "연도 없음" : parsed.year;
           const grade = parsed.grade === "없음" ? "등급없음" : `${parsed.grade}등급`;
@@ -2167,6 +2232,7 @@
           els.grade.value = "없음";
           updateSuggestions();
           setMessage("");
+          setEntryStep("itemName", false);
           if (options.focus !== false) els.itemName.focus();
         }
 
@@ -2247,9 +2313,10 @@
             setMessage(`${result.box}번 박스 · ${result.itemName}의 ${result.category} 수량이 ${result.quantity}개로 반영되었습니다.`, true);
             els.category.value = "";
             els.quantity.value = "1";
-            els.category.focus();
+            setEntryStep("category");
           } catch (error) {
             setMessage(error instanceof Error ? error.message : "입력값을 확인해 주세요.");
+            setEntryStep(!els.itemName.value.trim() ? "itemName" : !els.category.value.trim() ? "category" : "quantity");
           }
         });
 
@@ -2273,8 +2340,102 @@
             els.category.placeholder = `예: ${(SUGGESTIONS[els.group.value] || ["기타"])[0]}`;
           }
         });
-        els.category.addEventListener("input", applyAutomaticGroup);
+        els.category.addEventListener("input", () => { applyAutomaticGroup(); renderEntryAssembly(); });
+        els.itemName.addEventListener("input", renderEntryAssembly);
+        els.quantity.addEventListener("input", renderEntryAssembly);
         els.search.addEventListener("input", render);
+
+        function entryChoices(step) {
+          if (step === "itemName") return history.models.map((value) => ({ value, label: value }));
+          if (step === "quantity") return [1, 2, 3, 5, 10, 20, 50, 100].map((value) => ({ value: String(value), label: `${value}개` }));
+          if (step !== "category") return [...els[step].options].map((option) => ({ value: option.value, label: step === "year" && option.value === "없음" ? "없음" : option.textContent }));
+          const values = [];
+          const seen = new Set();
+          [els.group.value, ...GROUPS.filter((group) => group !== els.group.value)].forEach((group) => {
+            [...(history.categories[group] || []), ...(SUGGESTIONS[group] || [])].forEach((value) => {
+              const key = normalize(value);
+              if (seen.has(key)) return;
+              seen.add(key);
+              values.push({ value, label: value });
+            });
+          });
+          return values;
+        }
+
+        function renderEntryAssembly() {
+          const labels = {
+            itemName: els.itemName.value.trim() || "선택해 주세요",
+            group: groupLabel(els.group.value),
+            year: els.year.value === "없음" ? "없음" : els.year.value,
+            grade: els.grade.value === "없음" ? "등급없음" : els.grade.value,
+            category: els.category.value.trim() || "선택해 주세요",
+            quantity: `${els.quantity.value || "0"}개`
+          };
+          els.assemblySteps.querySelectorAll("[data-step]").forEach((button) => {
+            button.querySelector("strong").textContent = labels[button.dataset.step];
+            if (button.dataset.step === activeEntryStep) button.setAttribute("aria-current", "step");
+            else button.removeAttribute("aria-current");
+          });
+          document.querySelectorAll("[data-panel]").forEach((panel) => { panel.hidden = panel.dataset.panel !== activeEntryStep; });
+          const list = document.querySelector(`[data-choices="${activeEntryStep}"]`);
+          list.replaceChildren(...entryChoices(activeEntryStep).map(({ value, label }) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "choice-button";
+            button.dataset.choice = value;
+            button.textContent = label;
+            button.setAttribute("aria-pressed", String(els[activeEntryStep].value === value));
+            return button;
+          }));
+          if (activeEntryStep === "itemName" && history.models.length === 0) {
+            const hint = document.createElement("span");
+            hint.textContent = "아직 저장된 모델명이 없습니다. 첫 모델명을 입력해 주세요.";
+            list.append(hint);
+          }
+          els.assemblyPreview.textContent = `조립된 입력 · ${ENTRY_STEPS.map((step) => labels[step]).join(" → ")}`;
+        }
+
+        function setEntryStep(step, focus = true) {
+          if (!ENTRY_STEPS.includes(step)) return;
+          activeEntryStep = step;
+          renderEntryAssembly();
+          if (focus) {
+            const panel = document.querySelector(`[data-panel="${step}"]`);
+            (panel.querySelector(".choice-button") || panel.querySelector("input"))?.focus({ preventScroll: true });
+          }
+        }
+
+        function selectEntryValue(step, value) {
+          const cleaned = String(value).trim().replace(/\s+/g, " ");
+          if (!cleaned) { setMessage(step === "itemName" ? "항목명을 입력해 주세요." : "상세 분류를 입력해 주세요."); els[step].focus(); return; }
+          els[step].value = cleaned;
+          if (step === "category") applyAutomaticGroup();
+          if (step !== "category") setMessage("");
+          if (step === "group") { updateSuggestions(); applyAutomaticGroup(); }
+          const next = ENTRY_STEPS[ENTRY_STEPS.indexOf(step) + 1] || "quantity";
+          setEntryStep(next);
+        }
+
+        els.assemblySteps.addEventListener("click", (event) => {
+          const button = event.target.closest("[data-step]");
+          if (button) setEntryStep(button.dataset.step);
+        });
+        els.form.addEventListener("click", (event) => {
+          const choice = event.target.closest("[data-choice]");
+          if (choice) selectEntryValue(activeEntryStep, choice.dataset.choice);
+          const confirm = event.target.closest("[data-confirm]");
+          if (confirm) selectEntryValue(confirm.dataset.confirm, els[confirm.dataset.confirm].value);
+          const adjust = event.target.closest("[data-adjust]");
+          if (adjust) {
+            els.quantity.value = String(Math.max(1, toQuantity(els.quantity.value, 1) + Number(adjust.dataset.adjust)));
+            renderEntryAssembly();
+          }
+        });
+        [els.itemName, els.category].forEach((input) => input.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          selectEntryValue(input === els.itemName ? "itemName" : "category", input.value);
+        }));
 
         function registerWebMcpTools() {
           const context = document.modelContext;
