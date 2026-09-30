@@ -1763,6 +1763,7 @@
           if (![addition.beforeQuantity, addition.afterQuantity, addition.addedQuantity, addition.beforeSavedOrder, addition.afterSavedOrder].every(Number.isSafeInteger)) return false;
           if (addition.beforeQuantity < 0 || addition.addedQuantity < 1 || addition.beforeSavedOrder < 0 || addition.afterSavedOrder < 1) return false;
           if (addition.beforeQuantity + addition.addedQuantity !== addition.afterQuantity || (!addition.existed && addition.beforeQuantity !== 0)) return false;
+          if (addition.afterSavedOrder !== nextSavedOrder() - 1) return false;
           const entry = state.find((item) => item.id === addition.itemId)?.categories.find((row) => row.id === addition.entryId);
           return Boolean(entry && entry.quantity === addition.afterQuantity && entry.lastSavedOrder === addition.afterSavedOrder);
         }
