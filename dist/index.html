@@ -174,6 +174,9 @@
       .model-choice-caption { margin: 0 0 10px !important; font-weight: 700; color: var(--navy-soft) !important; }
       .choice-button { padding: 11px 16px; color: var(--navy-soft); background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; font-size: .87rem; font-weight: 700; }
       .choice-button:hover, .choice-button[aria-pressed="true"] { color: var(--teal-dark); background: #e8fbf8; border-color: var(--teal); }
+      .choice-button--frequent { color: #754200; background: #fff1bf; border-color: #dca22b; font-weight: 850; }
+      .choice-button--frequent:hover { color: #633600; background: #ffe394; border-color: #b97c0d; }
+      .choice-button--frequent[aria-pressed="true"] { color: #633600; background: #ffe394; border-color: var(--teal-dark); box-shadow: inset 0 0 0 1px var(--teal-dark); }
       .direct-entry { display: flex; gap: 8px; align-items: end; max-width: 550px; }
       .direct-entry .field { flex: 1; min-width: 0; }
       .quantity-adjust { display: flex; align-items: end; gap: 8px; max-width: 340px; }
@@ -1032,7 +1035,7 @@
           </nav>
           <section class="assembly-panel" data-panel="itemName" aria-labelledby="model-step-title">
             <h3 id="model-step-title">항목명을 선택하세요</h3>
-            <p>첫 글자(G, M 등)를 먼저 누른 후 모델명을 선택하세요. 기본 모델 31개와 기존 선택 기록이 함께 표시됩니다.</p>
+            <p>G 목록이 기본으로 열립니다. 첫 글자를 바꿔 다른 모델도 선택할 수 있습니다. 노란색은 자주 쓰는 모델입니다.</p>
             <div class="choice-list model-prefix-list" id="model-prefix-list" aria-label="모델 첫 글자 선택"></div>
             <p class="model-choice-caption" id="model-choice-caption" aria-live="polite">먼저 첫 글자를 선택하세요.</p>
             <div class="choice-list" data-choices="itemName" aria-label="항목명 선택 목록"></div>
@@ -1212,6 +1215,7 @@
           "M215HJJ-L30", "P215HAN01.1", "T215HVN01.1", "M238HVN02.0", "LM238WF1-SLK1",
           "P270HVN01.0", "P270HVN02.0", "M270HAN01.0", "M270HAN01.1", "M270HVN02.0"
         ];
+        const FREQUENT_MODELS = new Set(["G150XTN03.5", "G150XTN03.4", "G156XTN01.0", "G215HAN01.3"]);
         const SUGGESTIONS = {
           양품: ["양품"],
           불량: [
@@ -1291,7 +1295,7 @@
         let history = loadHistory();
         const ENTRY_STEPS = ["itemName", "group", "year", "grade", "category", "quantity"];
         let activeEntryStep = "itemName";
-        let activeModelPrefix = "";
+        let activeModelPrefix = "G";
         let toastTimer;
         let recognition;
         let isListening = false;
@@ -2244,7 +2248,7 @@
 
         function resetEntryForm(options = {}) {
           els.form.reset();
-          activeModelPrefix = "";
+          activeModelPrefix = "G";
           els.year.value = "없음";
           els.grade.value = "없음";
           updateSuggestions();
@@ -2432,6 +2436,10 @@
             button.className = "choice-button";
             button.dataset.choice = value;
             button.textContent = label;
+            if (activeEntryStep === "itemName" && FREQUENT_MODELS.has(value.toLocaleUpperCase("ko-KR"))) {
+              button.classList.add("choice-button--frequent");
+              button.title = "자주 쓰는 모델";
+            }
             button.setAttribute("aria-pressed", String(els[activeEntryStep].value === value));
             return button;
           }));
