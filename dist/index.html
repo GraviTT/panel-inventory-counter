@@ -154,10 +154,57 @@
 
       .entry-form {
         display: grid;
-        grid-template-columns: minmax(190px, 1.45fr) minmax(130px, 0.75fr) minmax(190px, 1.35fr) minmax(110px, 0.55fr) auto;
+        grid-template-columns: minmax(165px, 1.4fr) minmax(105px, 0.72fr) minmax(105px, 0.68fr) minmax(105px, 0.68fr) minmax(150px, 1.2fr) minmax(80px, 0.48fr) auto;
         align-items: end;
         gap: 12px;
-        padding: 0 22px 22px;
+        padding: 0 22px 14px;
+      }
+
+      .voice-button,
+      .export-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 13px;
+        color: var(--navy-soft);
+        background: #fff;
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        font-size: 0.82rem;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .voice-button svg,
+      .export-button svg {
+        width: 17px;
+        height: 17px;
+      }
+
+      .voice-button:hover,
+      .export-button:hover {
+        color: var(--teal-dark);
+        border-color: var(--teal);
+      }
+
+      .voice-button[aria-pressed="true"] {
+        color: #fff;
+        background: var(--red);
+        border-color: var(--red);
+      }
+
+      .voice-button:disabled,
+      .export-button:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+      }
+
+      .voice-hint {
+        margin: 0 22px 15px;
+        color: var(--muted);
+        font-size: 0.78rem;
       }
 
       .field {
@@ -271,6 +318,13 @@
         margin-bottom: 12px;
       }
 
+      .section-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
       .search-box {
         width: min(240px, 48%);
         min-height: 40px;
@@ -344,7 +398,7 @@
 
       .classification-row {
         display: grid;
-        grid-template-columns: 80px minmax(120px, 1fr) auto;
+        grid-template-columns: 72px minmax(125px, 0.75fr) minmax(120px, 1fr) auto;
         align-items: center;
         gap: 12px;
         padding: 12px 18px;
@@ -353,6 +407,12 @@
 
       .classification-row:last-child {
         border-bottom: 0;
+      }
+
+      .classification-meta {
+        color: var(--muted);
+        font-size: 0.77rem;
+        font-weight: 680;
       }
 
       .badge {
@@ -582,7 +642,7 @@
         }
 
         .entry-form .field:first-child,
-        .entry-form .field:nth-child(3) {
+        .entry-form .field:nth-child(5) {
           grid-column: span 2;
         }
 
@@ -621,7 +681,13 @@
         }
 
         .input-panel__heading {
+          align-items: flex-start;
+          flex-direction: column;
           padding: 16px 16px 10px;
+        }
+
+        .voice-button {
+          width: 100%;
         }
 
         .entry-form {
@@ -630,8 +696,13 @@
         }
 
         .entry-form .field:first-child,
-        .entry-form .field:nth-child(3) {
+        .entry-form .field:nth-child(5) {
           grid-column: auto;
+        }
+
+        .voice-hint {
+          margin-right: 16px;
+          margin-left: 16px;
         }
 
         .message {
@@ -657,7 +728,9 @@
           flex-direction: column;
         }
 
-        .search-box {
+        .section-actions,
+        .search-box,
+        .export-button {
           width: 100%;
         }
 
@@ -665,6 +738,10 @@
           grid-template-columns: auto minmax(0, 1fr);
           gap: 9px 12px;
           padding: 12px 14px;
+        }
+
+        .category-name {
+          grid-column: span 2;
         }
 
         .counter {
@@ -695,6 +772,13 @@
             <h2 id="entry-title">수량 입력</h2>
             <p>같은 항목과 분류를 다시 입력하면 기존 수량에 더해집니다.</p>
           </div>
+          <button class="voice-button" id="voice-button" type="button" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+              <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"></path>
+            </svg>
+            <span>음성으로 입력</span>
+          </button>
         </div>
         <form class="entry-form" id="entry-form" novalidate>
           <div class="field">
@@ -711,6 +795,21 @@
             </select>
           </div>
           <div class="field">
+            <label for="year">연도</label>
+            <select id="year" name="year">
+              <option value="없음" selected>연도 없음</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="grade">등급</label>
+            <select id="grade" name="grade">
+              <option value="Z">Z</option>
+              <option value="P">P</option>
+              <option value="N">N</option>
+              <option value="없음" selected>등급없음</option>
+            </select>
+          </div>
+          <div class="field">
             <label for="category">상세 분류</label>
             <input id="category" name="category" list="category-suggestions" autocomplete="off" placeholder="예: 이물, 파손" />
             <datalist id="category-suggestions"></datalist>
@@ -721,6 +820,7 @@
           </div>
           <button class="primary-button" type="submit">수량 반영</button>
         </form>
+        <p class="voice-hint">음성 예: “G150XTN03.0 불량 2025년 Z등급 이물 3개”</p>
         <p class="message" id="form-message" role="status" aria-live="polite"></p>
       </section>
 
@@ -749,13 +849,22 @@
               <h2 id="inventory-title">항목별 수량</h2>
               <p>수량을 직접 수정하거나 + / − 버튼으로 조정할 수 있습니다.</p>
             </div>
-            <input class="search-box" id="search" type="search" aria-label="항목 검색" placeholder="항목명 검색" />
+            <div class="section-actions">
+              <input class="search-box" id="search" type="search" aria-label="항목 검색" placeholder="항목명 검색" />
+              <button class="export-button" id="export-button" type="button" disabled>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3v12m0 0 4-4m-4 4-4-4"></path>
+                  <path d="M5 18v3h14v-3"></path>
+                </svg>
+                <span>Excel 내보내기</span>
+              </button>
+            </div>
           </div>
           <div class="empty-state" id="empty-state">
             <div>
               <div class="empty-state__icon" aria-hidden="true">+</div>
               <h3>첫 수량을 입력해 주세요</h3>
-              <p>위 입력란에서 항목명, 구분, 상세 분류와 수량을 입력하면 항목별 집계표가 만들어집니다.</p>
+              <p>위 입력란에서 항목명, 구분, 연도, 등급, 상세 분류와 수량을 입력하면 항목별 집계표가 만들어집니다.</p>
             </div>
           </div>
           <div class="item-list" id="item-list"></div>
@@ -781,6 +890,8 @@
 
         const STORAGE_KEY = "panel-inventory-counter-v1";
         const GROUPS = ["양품", "불량", "폐기", "기타"];
+        const GRADES = ["Z", "P", "N", "없음"];
+        const GRADE_INPUTS = [...GRADES, "등급없음"];
         const SUGGESTIONS = {
           양품: ["양품"],
           불량: [
@@ -810,8 +921,12 @@
           form: document.querySelector("#entry-form"),
           itemName: document.querySelector("#item-name"),
           group: document.querySelector("#group"),
+          year: document.querySelector("#year"),
+          grade: document.querySelector("#grade"),
           category: document.querySelector("#category"),
           quantity: document.querySelector("#quantity"),
+          voiceButton: document.querySelector("#voice-button"),
+          exportButton: document.querySelector("#export-button"),
           suggestions: document.querySelector("#category-suggestions"),
           message: document.querySelector("#form-message"),
           search: document.querySelector("#search"),
@@ -827,6 +942,8 @@
 
         let state = loadState();
         let toastTimer;
+        let recognition;
+        let isListening = false;
 
         function loadState() {
           try {
@@ -842,6 +959,8 @@
                   .map((entry) => ({
                     id: String(entry.id || crypto.randomUUID()),
                     group: GROUPS.includes(entry.group) ? entry.group : "기타",
+                    year: normalizeYear(entry.year),
+                    grade: normalizeGrade(entry.grade),
                     category: entry.category.trim(),
                     quantity: toQuantity(entry.quantity, 0)
                   }))
@@ -865,6 +984,26 @@
           return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("ko-KR");
         }
 
+        function normalizeYear(value) {
+          if (value == null || value === "" || value === "없음") return "없음";
+          const digits = String(value).match(/\d{2,4}/)?.[0];
+          if (!digits) return "없음";
+          const year = digits.length === 2 ? Number(`20${digits}`) : Number(digits);
+          return year >= 2000 && year <= 2099 ? String(year) : "없음";
+        }
+
+        function normalizeGrade(value) {
+          const grade = String(value || "없음").trim().toUpperCase();
+          if (grade === "등급없음") return "없음";
+          return GRADES.includes(grade) ? grade : "없음";
+        }
+
+        function classificationLabel(entry) {
+          const year = entry.year === "없음" ? "연도 없음" : `${entry.year}년`;
+          const grade = entry.grade === "없음" ? "등급없음" : `${entry.grade}등급`;
+          return `${year} · ${grade}`;
+        }
+
         function totalForItem(item) {
           return item.categories.reduce((sum, entry) => sum + entry.quantity, 0);
         }
@@ -874,10 +1013,30 @@
           for (const item of state) {
             for (const entry of item.categories) {
               const map = groups[entry.group] || groups["기타"];
-              map.set(entry.category, (map.get(entry.category) || 0) + entry.quantity);
+              const key = [entry.year, entry.grade, entry.category].join("\u241f");
+              const current = map.get(key) || {
+                year: entry.year,
+                grade: entry.grade,
+                category: entry.category,
+                quantity: 0
+              };
+              current.quantity += entry.quantity;
+              map.set(key, current);
             }
           }
           return groups;
+        }
+
+        function populateYears() {
+          const currentYear = new Date().getFullYear();
+          const options = [];
+          for (let year = currentYear + 1; year >= currentYear - 15; year -= 1) {
+            const option = document.createElement("option");
+            option.value = String(year);
+            option.textContent = `${year}년`;
+            options.push(option);
+          }
+          els.year.append(...options);
         }
 
         function updateSuggestions() {
@@ -905,7 +1064,24 @@
 
         function addInventoryCount(input) {
           const itemName = String(input.itemName || "").trim().replace(/\s+/g, " ");
-          const group = GROUPS.includes(input.group) ? input.group : "기타";
+          if (input.group != null && !GROUPS.includes(input.group)) {
+            throw new Error("구분은 양품, 불량, 폐기, 기타 중에서 선택해 주세요.");
+          }
+          if (input.grade != null && input.grade !== "" && !GRADE_INPUTS.includes(String(input.grade).toUpperCase())) {
+            throw new Error("등급은 Z, P, N, 등급없음 중에서 선택해 주세요.");
+          }
+          const normalizedInputYear = normalizeYear(input.year);
+          if (
+            input.year != null &&
+            input.year !== "" &&
+            input.year !== "없음" &&
+            normalizedInputYear === "없음"
+          ) {
+            throw new Error("연도는 4자리 숫자 또는 없음으로 입력해 주세요.");
+          }
+          const group = input.group || "기타";
+          const year = normalizedInputYear;
+          const grade = normalizeGrade(input.grade);
           const category = String(input.category || "").trim().replace(/\s+/g, " ");
           const quantity = toQuantity(input.quantity, 0);
 
@@ -920,12 +1096,16 @@
           }
 
           let entry = item.categories.find(
-            (candidate) => candidate.group === group && normalize(candidate.category) === normalize(category)
+            (candidate) =>
+              candidate.group === group &&
+              candidate.year === year &&
+              candidate.grade === grade &&
+              normalize(candidate.category) === normalize(category)
           );
           if (entry) {
             entry.quantity += quantity;
           } else {
-            entry = { id: crypto.randomUUID(), group, category, quantity };
+            entry = { id: crypto.randomUUID(), group, year, grade, category, quantity };
             item.categories.push(entry);
           }
 
@@ -934,6 +1114,8 @@
           return {
             itemName: item.name,
             group: entry.group,
+            year: entry.year,
+            grade: entry.grade,
             category: entry.category,
             quantity: entry.quantity,
             itemTotal: totalForItem(item)
@@ -1036,6 +1218,10 @@
           badge.dataset.group = entry.group;
           badge.textContent = entry.group;
 
+          const meta = document.createElement("span");
+          meta.className = "classification-meta";
+          meta.textContent = classificationLabel(entry);
+
           const category = document.createElement("span");
           category.className = "category-name";
           category.textContent = entry.category;
@@ -1072,7 +1258,7 @@
           remove.addEventListener("click", () => removeCategory(itemId, entry.id));
 
           counter.append(minus, input, plus, remove);
-          row.append(badge, category, counter);
+          row.append(badge, meta, category, counter);
           return row;
         }
 
@@ -1080,10 +1266,15 @@
           const summary = getSummary();
           els.summary.replaceChildren(
             ...GROUPS.map((group) => {
-              const entries = [...summary[group].entries()]
-                .filter(([, quantity]) => quantity > 0)
-                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko-KR"));
-              const groupTotal = entries.reduce((sum, [, quantity]) => sum + quantity, 0);
+              const entries = [...summary[group].values()]
+                .filter((entry) => entry.quantity > 0)
+                .sort(
+                  (a, b) =>
+                    b.quantity - a.quantity ||
+                    a.category.localeCompare(b.category, "ko-KR") ||
+                    a.year.localeCompare(b.year)
+                );
+              const groupTotal = entries.reduce((sum, entry) => sum + entry.quantity, 0);
 
               const section = document.createElement("section");
               section.className = "summary-group";
@@ -1097,11 +1288,11 @@
               if (entries.length === 0) {
                 detail.innerHTML = "<span>등록된 분류 없음</span><span>—</span>";
               } else {
-                for (const [name, quantity] of entries) {
+                for (const entry of entries) {
                   const label = document.createElement("span");
-                  label.textContent = name;
+                  label.textContent = `${entry.category} · ${classificationLabel(entry)}`;
                   const value = document.createElement("span");
-                  value.textContent = quantity.toLocaleString("ko-KR");
+                  value.textContent = entry.quantity.toLocaleString("ko-KR");
                   detail.append(label, value);
                 }
               }
@@ -1127,6 +1318,244 @@
           els.metricTopCaption.textContent = top
             ? `${top[1].toLocaleString("ko-KR")}개로 가장 많습니다`
             : "아직 입력된 수량이 없습니다";
+          els.exportButton.disabled = state.length === 0;
+        }
+
+        function parseSpeechTranscript(transcript) {
+          const text = String(transcript || "")
+            .trim()
+            .replace(/([A-Za-z0-9])\s*점\s*([A-Za-z0-9])/gi, "$1.$2")
+            .replace(/연도\s*없음/g, "연도없음")
+            .replace(/등급\s*없음/g, "등급없음")
+            .replace(/\s+/g, " ");
+
+          const groupMatch = text.match(/(?:^|\s)(양품|불량|폐기|기타)(?=\s|$)/);
+          const group = groupMatch?.[1] || els.group.value;
+          let itemName = "";
+          let remainder = text;
+
+          if (groupMatch) {
+            itemName = text.slice(0, groupMatch.index).trim();
+            remainder = text.slice((groupMatch.index || 0) + groupMatch[0].length).trim();
+          } else {
+            const parts = text.split(" ");
+            itemName = parts.shift() || "";
+            remainder = parts.join(" ");
+          }
+
+          const noYear = /연도없음/.test(remainder);
+          const yearMatch = remainder.match(/(?:^|\s)(20\d{2}|\d{2})\s*(?:년|Y)(?=\s|$)/i);
+          const year = noYear ? "없음" : normalizeYear(yearMatch?.[1]);
+
+          const noGrade = /등급없음/.test(remainder);
+          const gradeMatch = remainder.match(/(?:^|\s)(Z|P|N|지|피|엔)\s*(?:등급|급)?(?=\s|$)/i);
+          const spokenGrade = gradeMatch?.[1]?.toUpperCase();
+          const gradeMap = { 지: "Z", 피: "P", 엔: "N" };
+          const grade = noGrade ? "없음" : normalizeGrade(gradeMap[spokenGrade] || spokenGrade);
+
+          const quantityMatch = remainder.match(/(?:^|\s)(\d+)\s*(?:개|대|장|PCS?)(?=\s|$)/i);
+          const wordNumbers = {
+            한: 1,
+            하나: 1,
+            두: 2,
+            둘: 2,
+            세: 3,
+            셋: 3,
+            네: 4,
+            넷: 4,
+            다섯: 5,
+            여섯: 6,
+            일곱: 7,
+            여덟: 8,
+            아홉: 9,
+            열: 10
+          };
+          const wordQuantityMatch = remainder.match(/(?:^|\s)(한|하나|두|둘|세|셋|네|넷|다섯|여섯|일곱|여덟|아홉|열)\s*(?:개|대|장)(?=\s|$)/);
+          const quantity = quantityMatch
+            ? Number(quantityMatch[1])
+            : wordQuantityMatch
+              ? wordNumbers[wordQuantityMatch[1]]
+              : 1;
+
+          remainder = remainder
+            .replace(/연도없음/g, " ")
+            .replace(/등급없음/g, " ")
+            .replace(/(?:^|\s)(20\d{2}|\d{2})\s*(?:년|Y)(?=\s|$)/gi, " ")
+            .replace(/(?:^|\s)(Z|P|N|지|피|엔)\s*(?:등급|급)?(?=\s|$)/gi, " ")
+            .replace(/(?:^|\s)\d+\s*(?:개|대|장|PCS?)(?=\s|$)/gi, " ")
+            .replace(/(?:^|\s)(한|하나|두|둘|세|셋|네|넷|다섯|여섯|일곱|여덟|아홉|열)\s*(?:개|대|장)(?=\s|$)/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+          return {
+            itemName,
+            group,
+            year,
+            grade,
+            category: remainder || (group === "양품" ? "양품" : ""),
+            quantity
+          };
+        }
+
+        function applyVoiceTranscript(transcript) {
+          const parsed = parseSpeechTranscript(transcript);
+          els.itemName.value = parsed.itemName;
+          els.group.value = parsed.group;
+          els.year.value = parsed.year;
+          els.grade.value = parsed.grade;
+          els.category.value = parsed.category;
+          els.quantity.value = String(parsed.quantity);
+          updateSuggestions();
+
+          const year = parsed.year === "없음" ? "연도 없음" : `${parsed.year}년`;
+          const grade = parsed.grade === "없음" ? "등급없음" : `${parsed.grade}등급`;
+          const missing = [
+            !parsed.itemName ? "항목명" : "",
+            !parsed.category ? "상세 분류" : ""
+          ].filter(Boolean);
+          if (missing.length) {
+            setMessage(`음성을 인식했습니다. ${missing.join(", ")}은 직접 입력해 주세요.`);
+          } else {
+            setMessage(`음성 인식: ${parsed.itemName} · ${parsed.group} · ${year} · ${grade} · ${parsed.category} · ${parsed.quantity}개`, true);
+          }
+        }
+
+        function setVoiceButtonState(listening) {
+          isListening = listening;
+          els.voiceButton.setAttribute("aria-pressed", String(listening));
+          els.voiceButton.querySelector("span").textContent = listening ? "듣는 중… 중지" : "음성으로 입력";
+        }
+
+        function setupVoiceInput() {
+          const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (!SpeechRecognition) {
+            els.voiceButton.disabled = true;
+            els.voiceButton.title = "이 브라우저에서는 음성 입력을 지원하지 않습니다.";
+            return;
+          }
+
+          recognition = new SpeechRecognition();
+          recognition.lang = "ko-KR";
+          recognition.continuous = false;
+          recognition.interimResults = false;
+          recognition.maxAlternatives = 1;
+
+          recognition.onstart = () => {
+            setVoiceButtonState(true);
+            setMessage("음성을 듣고 있습니다. 항목명부터 수량까지 차례로 말해 주세요.", true);
+          };
+          recognition.onresult = (event) => {
+            const transcript = Array.from(event.results)
+              .map((result) => result[0]?.transcript || "")
+              .join(" ")
+              .trim();
+            applyVoiceTranscript(transcript);
+          };
+          recognition.onerror = (event) => {
+            const messages = {
+              "not-allowed": "마이크 권한이 필요합니다. 브라우저에서 마이크 사용을 허용해 주세요.",
+              "no-speech": "음성이 들리지 않았습니다. 다시 시도해 주세요.",
+              network: "음성 인식 연결이 원활하지 않습니다. 잠시 후 다시 시도해 주세요."
+            };
+            setMessage(messages[event.error] || "음성을 인식하지 못했습니다. 다시 시도해 주세요.");
+          };
+          recognition.onend = () => setVoiceButtonState(false);
+
+          els.voiceButton.addEventListener("click", () => {
+            if (isListening) {
+              recognition.stop();
+              return;
+            }
+            setMessage("");
+            recognition.start();
+          });
+        }
+
+        function escapeXml(value) {
+          return String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&apos;");
+        }
+
+        function excelCell(value, type = "String", style = "") {
+          const styleAttribute = style ? ` ss:StyleID="${style}"` : "";
+          return `<Cell${styleAttribute}><Data ss:Type="${type}">${escapeXml(value)}</Data></Cell>`;
+        }
+
+        function excelSheet(name, headers, rows, total) {
+          const header = `<Row>${headers.map((value) => excelCell(value, "String", "Header")).join("")}</Row>`;
+          const body = rows
+            .map(
+              (row) =>
+                `<Row>${row
+                  .map((value, index) => excelCell(value, index === row.length - 1 ? "Number" : "String"))
+                  .join("")}</Row>`
+            )
+            .join("");
+          const totalRow = `<Row>${excelCell("총 수량", "String", "Total")}<Cell ss:MergeAcross="${headers.length - 3}" ss:StyleID="Total"></Cell>${excelCell(total, "Number", "Total")}</Row>`;
+          return `<Worksheet ss:Name="${escapeXml(name)}"><Table>${header}${body}${totalRow}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane></WorksheetOptions></Worksheet>`;
+        }
+
+        function buildInventoryExcelXml() {
+          const detailRows = state
+            .flatMap((item) =>
+              item.categories.map((entry) => [
+                item.name,
+                entry.group,
+                entry.year === "없음" ? "" : entry.year,
+                entry.grade === "없음" ? "등급없음" : entry.grade,
+                entry.category,
+                entry.quantity
+              ])
+            )
+            .sort((a, b) => a[0].localeCompare(b[0], "ko-KR") || a[1].localeCompare(b[1], "ko-KR"));
+          if (!detailRows.length) return null;
+
+          const summary = getSummary();
+          const summaryRows = GROUPS.flatMap((group) =>
+            [...summary[group].values()]
+              .filter((entry) => entry.quantity > 0)
+              .map((entry) => [
+                group,
+                entry.year === "없음" ? "" : entry.year,
+                entry.grade === "없음" ? "등급없음" : entry.grade,
+                entry.category,
+                entry.quantity
+              ])
+          );
+          const total = detailRows.reduce((sum, row) => sum + row[5], 0);
+
+          const xml = [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<?mso-application progid="Excel.Sheet"?>',
+            '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
+            '<Styles><Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10"/></Style><Style ss:ID="Header"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#10172A" ss:Pattern="Solid"/></Style><Style ss:ID="Total"><Font ss:FontName="Arial" ss:Size="10" ss:Bold="1"/><Interior ss:Color="#E8FBF8" ss:Pattern="Solid"/></Style></Styles>',
+            excelSheet("재고 상세", ["항목명", "구분", "연도", "등급", "상세 분류", "수량"], detailRows, total),
+            excelSheet("분류 합계", ["구분", "연도", "등급", "상세 분류", "수량"], summaryRows, total),
+            "</Workbook>"
+          ].join("");
+
+          return { xml, total, detailRowCount: detailRows.length, summaryRowCount: summaryRows.length };
+        }
+
+        function exportInventoryExcel() {
+          const result = buildInventoryExcelXml();
+          if (!result) return;
+
+          const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+          const blob = new Blob(["\ufeff", result.xml], { type: "application/vnd.ms-excel;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `패널_재고_${date}.xls`;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Excel 파일을 만들었습니다.");
         }
 
         els.form.addEventListener("submit", (event) => {
@@ -1136,6 +1565,8 @@
             const result = addInventoryCount({
               itemName: els.itemName.value,
               group: els.group.value,
+              year: els.year.value,
+              grade: els.grade.value,
               category: els.category.value,
               quantity: els.quantity.value
             });
@@ -1147,6 +1578,8 @@
             setMessage(error instanceof Error ? error.message : "입력값을 확인해 주세요.");
           }
         });
+
+        els.exportButton.addEventListener("click", exportInventoryExcel);
 
         els.group.addEventListener("change", () => {
           updateSuggestions();
@@ -1172,12 +1605,14 @@
           register({
             name: "add_inventory_count",
             title: "재고 수량 추가",
-            description: "항목명, 구분, 상세 분류와 수량을 입력해 현재 재고 집계에 추가합니다.",
+            description: "항목명, 구분, 연도, 등급, 상세 분류와 수량을 입력해 현재 재고 집계에 추가합니다. 연도와 등급을 생략하면 없음으로 처리합니다.",
             inputSchema: {
               type: "object",
               properties: {
                 itemName: { type: "string", minLength: 1 },
                 group: { type: "string", enum: GROUPS },
+                year: { type: "string", description: "4자리 연도 또는 없음" },
+                grade: { type: "string", enum: GRADE_INPUTS },
                 category: { type: "string", minLength: 1 },
                 quantity: { type: "integer", minimum: 1 }
               },
@@ -1187,7 +1622,7 @@
             annotations: { readOnlyHint: false, untrustedContentHint: false },
             execute(input) {
               const result = addInventoryCount(input || {});
-              showToast(`${result.itemName} · ${result.category} ${result.quantity}개`);
+              showToast(`${result.itemName} · ${classificationLabel(result)} · ${result.category} ${result.quantity}개`);
               return result;
             }
           });
@@ -1206,7 +1641,7 @@
                 groupTotals: Object.fromEntries(
                   GROUPS.map((group) => [
                     group,
-                    [...summary[group].values()].reduce((sum, quantity) => sum + quantity, 0)
+                    [...summary[group].values()].reduce((sum, entry) => sum + entry.quantity, 0)
                   ])
                 )
               };
@@ -1214,7 +1649,16 @@
           });
         }
 
+        window.panelInventoryCounter = {
+          parseSpeechTranscript,
+          applyVoiceTranscript,
+          buildInventoryExcelXml,
+          getState: () => JSON.parse(JSON.stringify(state))
+        };
+
+        populateYears();
         updateSuggestions();
+        setupVoiceInput();
         render();
         registerWebMcpTools();
       })();
