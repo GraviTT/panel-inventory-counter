@@ -363,7 +363,19 @@
         display: flex;
         align-items: center;
         justify-content: flex-end;
+        flex-wrap: wrap;
         gap: 8px;
+      }
+
+      .danger-button {
+        color: var(--red);
+        border-color: #efb8bd;
+      }
+
+      .danger-button:hover {
+        color: #fff;
+        background: var(--red);
+        border-color: var(--red);
       }
 
       .search-box {
@@ -676,6 +688,124 @@
         transform: translateY(0);
       }
 
+      .history-dialog {
+        width: min(760px, calc(100% - 28px));
+        max-height: min(82vh, 760px);
+        padding: 0;
+        color: var(--ink);
+        background: var(--paper);
+        border: 0;
+        border-radius: 18px;
+        box-shadow: 0 28px 80px rgba(16, 23, 42, 0.28);
+      }
+
+      .history-dialog::backdrop {
+        background: rgba(16, 23, 42, 0.55);
+        backdrop-filter: blur(3px);
+      }
+
+      .history-dialog__shell {
+        display: grid;
+        max-height: min(82vh, 760px);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+
+      .history-dialog__header,
+      .history-dialog__footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 20px;
+      }
+
+      .history-dialog__header {
+        border-bottom: 1px solid var(--line);
+      }
+
+      .history-dialog__header h2 {
+        margin: 0;
+        font-size: 1.12rem;
+      }
+
+      .history-dialog__header p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .history-dialog__body {
+        display: grid;
+        gap: 16px;
+        padding: 18px 20px;
+        overflow: auto;
+      }
+
+      #history-category-lists {
+        display: grid;
+        gap: 12px;
+      }
+
+      .history-dialog__footer {
+        justify-content: flex-end;
+        border-top: 1px solid var(--line);
+      }
+
+      .history-section {
+        padding: 14px;
+        background: #fbfcfe;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+
+      .history-section h3 {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 0 10px;
+        font-size: 0.92rem;
+      }
+
+      .history-section h3 span {
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+
+      .history-rows {
+        display: grid;
+        gap: 8px;
+      }
+
+      .history-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 7px;
+      }
+
+      .history-row input {
+        min-height: 38px;
+      }
+
+      .history-row button {
+        min-width: 54px;
+        padding: 0 11px;
+        background: #fff;
+        border: 1px solid var(--line-strong);
+        border-radius: 9px;
+        font-size: 0.78rem;
+        font-weight: 800;
+      }
+
+      .history-row .history-delete {
+        color: var(--red);
+      }
+
+      .history-empty {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
       @media (max-width: 900px) {
         body {
           background:
@@ -795,8 +925,24 @@
 
         .section-actions,
         .search-box,
-        .export-button {
+        .export-button,
+        .section-action-button {
           width: 100%;
+        }
+
+        .history-dialog__header,
+        .history-dialog__footer,
+        .history-dialog__body {
+          padding-right: 14px;
+          padding-left: 14px;
+        }
+
+        .history-row {
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .history-row input {
+          grid-column: 1 / -1;
         }
 
         .classification-row {
@@ -926,6 +1072,8 @@
             </div>
             <div class="section-actions">
               <input class="search-box" id="search" type="search" aria-label="항목 검색" placeholder="항목명 검색" />
+              <button class="secondary-button section-action-button" id="history-manager-button" type="button">선택 목록 관리</button>
+              <button class="secondary-button section-action-button danger-button" id="clear-all-button" type="button" disabled>전체 기록 초기화</button>
               <button class="export-button" id="export-button" type="button" disabled>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 3v12m0 0 4-4m-4 4-4-4"></path>
@@ -956,6 +1104,28 @@
         </aside>
       </div>
     </main>
+
+    <dialog class="history-dialog" id="history-dialog" aria-labelledby="history-dialog-title">
+      <div class="history-dialog__shell">
+        <header class="history-dialog__header">
+          <div>
+            <h2 id="history-dialog-title">선택 목록 관리</h2>
+            <p>빠른 선택에 저장된 모델명과 분류를 수정하거나 삭제합니다.</p>
+          </div>
+          <button class="quiet-button" id="history-dialog-close" type="button" aria-label="선택 목록 관리 닫기">닫기</button>
+        </header>
+        <div class="history-dialog__body">
+          <section class="history-section" aria-labelledby="history-model-title">
+            <h3 id="history-model-title">모델명 <span id="history-model-count">0개</span></h3>
+            <div class="history-rows" id="history-model-list"></div>
+          </section>
+          <div id="history-category-lists"></div>
+        </div>
+        <footer class="history-dialog__footer">
+          <button class="secondary-button" id="history-dialog-done" type="button">완료</button>
+        </footer>
+      </div>
+    </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1019,6 +1189,14 @@
           nextBoxButton: document.querySelector("#next-box-button"),
           currentBox: document.querySelector("#current-box"),
           exportButton: document.querySelector("#export-button"),
+          clearAllButton: document.querySelector("#clear-all-button"),
+          historyManagerButton: document.querySelector("#history-manager-button"),
+          historyDialog: document.querySelector("#history-dialog"),
+          historyDialogClose: document.querySelector("#history-dialog-close"),
+          historyDialogDone: document.querySelector("#history-dialog-done"),
+          historyModelList: document.querySelector("#history-model-list"),
+          historyModelCount: document.querySelector("#history-model-count"),
+          historyCategoryLists: document.querySelector("#history-category-lists"),
           modelSuggestions: document.querySelector("#model-suggestions"),
           suggestions: document.querySelector("#category-suggestions"),
           message: document.querySelector("#form-message"),
@@ -1108,6 +1286,7 @@
 
         function loadHistory() {
           const restored = emptyHistory();
+          let restoredFromStorage = false;
           for (const key of [HISTORY_KEY, HISTORY_BACKUP_KEY]) {
             try {
               const parsed = JSON.parse(localStorage.getItem(key) || "null");
@@ -1120,19 +1299,31 @@
                   parsed.categories[group].forEach((value) => addHistoryValue(restored.categories[group], value));
                 }
               }
+              restoredFromStorage = true;
               break;
             } catch {
               // Try the backup copy when the primary history cannot be read.
             }
           }
 
-          for (const item of state) {
-            addHistoryValue(restored.models, item.name);
-            for (const entry of item.categories) {
-              addHistoryValue(restored.categories[entry.group] || restored.categories["기타"], entry.category);
+          if (!restoredFromStorage) {
+            for (const item of state) {
+              addHistoryValue(restored.models, item.name);
+              for (const entry of item.categories) {
+                addHistoryValue(restored.categories[entry.group] || restored.categories["기타"], entry.category);
+              }
             }
           }
-          return restored;
+
+          const migrated = emptyHistory();
+          restored.models.forEach((value) => addHistoryValue(migrated.models, value));
+          for (const group of GROUPS) {
+            restored.categories[group].forEach((value) => {
+              const targetGroup = inferGroupForCategory(value) || group;
+              addHistoryValue(migrated.categories[targetGroup], value);
+            });
+          }
+          return migrated;
         }
 
         function rememberHistory(itemName, group, category) {
@@ -1276,6 +1467,166 @@
           updateSuggestions();
           setMessage(`“${els.category.value.trim()}” 분류는 ${inferredGroup === "없음" ? "구분 없음" : inferredGroup}으로 자동 설정됩니다.`, true);
           return inferredGroup;
+        }
+
+        function renameHistoryValue(values, index, nextValue) {
+          let targetIndex = Number(index);
+          if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= values.length) {
+            throw new Error("수정할 선택 항목을 찾을 수 없습니다.");
+          }
+          const cleaned = String(nextValue || "").trim().replace(/\s+/g, " ");
+          if (!cleaned) throw new Error("빈 이름으로 저장할 수 없습니다.");
+
+          const duplicateIndex = values.findIndex(
+            (candidate, candidateIndex) => candidateIndex !== targetIndex && normalize(candidate) === normalize(cleaned)
+          );
+          if (duplicateIndex >= 0) {
+            values.splice(duplicateIndex, 1);
+            if (duplicateIndex < targetIndex) targetIndex -= 1;
+          }
+          values[targetIndex] = cleaned;
+          return cleaned;
+        }
+
+        function removeHistoryValue(values, index) {
+          const targetIndex = Number(index);
+          if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= values.length) return false;
+          values.splice(targetIndex, 1);
+          return true;
+        }
+
+        function finishHistoryChange(message) {
+          saveState();
+          updateModelSuggestions();
+          updateSuggestions();
+          renderHistoryManager();
+          showToast(message);
+        }
+
+        function updateModelHistory(index, nextValue) {
+          const saved = renameHistoryValue(history.models, index, nextValue);
+          finishHistoryChange(`모델명을 “${saved}”으로 저장했습니다.`);
+        }
+
+        function updateCategoryHistory(group, index, nextValue) {
+          const values = history.categories[group] || [];
+          const cleaned = String(nextValue || "").trim().replace(/\s+/g, " ");
+          if (!cleaned) throw new Error("빈 분류명으로 저장할 수 없습니다.");
+          const inferredGroup = inferGroupForCategory(cleaned);
+          if (inferredGroup && inferredGroup !== group) {
+            if (!removeHistoryValue(values, index)) throw new Error("수정할 선택 항목을 찾을 수 없습니다.");
+            addHistoryValue(history.categories[inferredGroup], cleaned, true);
+            finishHistoryChange(`“${cleaned}”을 ${groupLabel(inferredGroup)} 목록으로 옮겼습니다.`);
+            return;
+          }
+          const saved = renameHistoryValue(values, index, cleaned);
+          finishHistoryChange(`분류명을 “${saved}”으로 저장했습니다.`);
+        }
+
+        function createHistoryRow(value, index, label, onSave, onDelete) {
+          const row = document.createElement("div");
+          row.className = "history-row";
+
+          const input = document.createElement("input");
+          input.value = value;
+          input.setAttribute("aria-label", `${label} 수정`);
+
+          const save = document.createElement("button");
+          save.type = "button";
+          save.textContent = "저장";
+          save.addEventListener("click", () => {
+            try {
+              onSave(index, input.value);
+            } catch (error) {
+              showToast(error instanceof Error ? error.message : "선택 항목을 수정하지 못했습니다.");
+              input.focus();
+            }
+          });
+
+          const remove = document.createElement("button");
+          remove.className = "history-delete";
+          remove.type = "button";
+          remove.textContent = "삭제";
+          remove.addEventListener("click", () => {
+            if (!window.confirm(`빠른 선택 목록에서 “${value}” 항목을 삭제할까요?\n현재 재고 기록은 유지됩니다.`)) return;
+            onDelete(index);
+          });
+
+          row.append(input, save, remove);
+          return row;
+        }
+
+        function renderHistoryManager() {
+          els.historyModelCount.textContent = `${history.models.length.toLocaleString("ko-KR")}개`;
+          if (history.models.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "history-empty";
+            empty.textContent = "저장된 모델명이 없습니다.";
+            els.historyModelList.replaceChildren(empty);
+          } else {
+            els.historyModelList.replaceChildren(
+              ...history.models.map((value, index) =>
+                createHistoryRow(
+                  value,
+                  index,
+                  "모델명",
+                  updateModelHistory,
+                  (targetIndex) => {
+                    if (!removeHistoryValue(history.models, targetIndex)) return;
+                    finishHistoryChange("모델명을 빠른 선택 목록에서 삭제했습니다.");
+                  }
+                )
+              )
+            );
+          }
+
+          els.historyCategoryLists.replaceChildren(
+            ...GROUPS.map((group) => {
+              const section = document.createElement("section");
+              section.className = "history-section";
+              const heading = document.createElement("h3");
+              const title = document.createElement("strong");
+              title.textContent = groupLabel(group);
+              const count = document.createElement("span");
+              count.textContent = `${history.categories[group].length.toLocaleString("ko-KR")}개`;
+              heading.append(title, count);
+
+              const rows = document.createElement("div");
+              rows.className = "history-rows";
+              if (history.categories[group].length === 0) {
+                const empty = document.createElement("p");
+                empty.className = "history-empty";
+                empty.textContent = "저장된 분류가 없습니다.";
+                rows.append(empty);
+              } else {
+                rows.append(
+                  ...history.categories[group].map((value, index) =>
+                    createHistoryRow(
+                      value,
+                      index,
+                      `${groupLabel(group)} 분류명`,
+                      (targetIndex, nextValue) => updateCategoryHistory(group, targetIndex, nextValue),
+                      (targetIndex) => {
+                        if (!removeHistoryValue(history.categories[group], targetIndex)) return;
+                        finishHistoryChange("분류명을 빠른 선택 목록에서 삭제했습니다.");
+                      }
+                    )
+                  )
+                );
+              }
+              section.append(heading, rows);
+              return section;
+            })
+          );
+        }
+
+        function openHistoryManager() {
+          renderHistoryManager();
+          els.historyDialog.showModal();
+        }
+
+        function closeHistoryManager() {
+          els.historyDialog.close();
         }
 
         function setMessage(text, success = false) {
@@ -1555,6 +1906,7 @@
             ? `${top[1].toLocaleString("ko-KR")}개로 가장 많습니다`
             : "아직 입력된 수량이 없습니다";
           els.exportButton.disabled = state.length === 0;
+          els.clearAllButton.disabled = state.length === 0;
         }
 
         function parseSpeechTranscript(transcript) {
@@ -1838,6 +2190,31 @@
           return changeBox(currentBox - 1);
         }
 
+        function resetInventoryData() {
+          state = [];
+          currentBox = 1;
+          saveState();
+          return true;
+        }
+
+        function clearAllInventoryRecords() {
+          if (state.length === 0) return false;
+          const itemCount = state.length;
+          const totalQuantity = state.reduce((sum, item) => sum + totalForItem(item), 0);
+          const confirmed = window.confirm(
+            `현재 기록된 ${itemCount.toLocaleString("ko-KR")}개 항목, 총 ${totalQuantity.toLocaleString("ko-KR")}개 수량을 모두 초기화할까요?\n\n모델명·분류 빠른 선택 목록은 유지됩니다.`
+          );
+          if (!confirmed) return false;
+
+          resetInventoryData();
+          els.search.value = "";
+          resetEntryForm();
+          render();
+          setMessage("전체 재고 기록을 초기화했습니다. 새 작업을 시작할 수 있습니다.", true);
+          showToast("전체 기록을 초기화했습니다.");
+          return true;
+        }
+
         function exportInventoryExcel() {
           const result = buildInventoryExcelXml();
           if (!result) return;
@@ -1877,6 +2254,10 @@
         });
 
         els.exportButton.addEventListener("click", exportInventoryExcel);
+        els.clearAllButton.addEventListener("click", clearAllInventoryRecords);
+        els.historyManagerButton.addEventListener("click", openHistoryManager);
+        els.historyDialogClose.addEventListener("click", closeHistoryManager);
+        els.historyDialogDone.addEventListener("click", closeHistoryManager);
         els.resetButton.addEventListener("click", () => {
           requestAnimationFrame(() => {
             resetEntryForm();
@@ -1963,6 +2344,10 @@
           advanceBox,
           returnToPreviousBox,
           resetEntryForm,
+          resetInventoryData,
+          clearAllInventoryRecords,
+          renameHistoryValue,
+          removeHistoryValue,
           getState: () => JSON.parse(JSON.stringify(state)),
           getHistory: () => JSON.parse(JSON.stringify(history))
         };
