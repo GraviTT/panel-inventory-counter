@@ -484,6 +484,11 @@
         background: var(--red-pale);
       }
 
+      .badge[data-group="없음"] {
+        color: var(--muted);
+        background: #eef1f6;
+      }
+
       .badge[data-group="기타"] {
         color: var(--violet);
         background: var(--violet-pale);
@@ -843,7 +848,8 @@
         <form class="entry-form" id="entry-form" novalidate>
           <div class="field">
             <label for="item-name">항목명</label>
-            <input id="item-name" name="itemName" autocomplete="off" placeholder="예: G150XTN03.0" />
+            <input id="item-name" name="itemName" list="model-suggestions" autocomplete="off" placeholder="예: G150XTN03.0" />
+            <datalist id="model-suggestions"></datalist>
           </div>
           <div class="field">
             <label for="group">구분</label>
@@ -851,6 +857,7 @@
               <option value="양품">양품</option>
               <option value="불량" selected>불량</option>
               <option value="폐기">폐기</option>
+              <option value="없음">구분 없음</option>
               <option value="기타">기타</option>
             </select>
           </div>
@@ -888,7 +895,7 @@
             </div>
           </div>
         </form>
-        <p class="voice-hint">음성 예: “G150XTN03.0 불량 2025년 Z등급 이물 3개”</p>
+        <p class="voice-hint">입력란을 누르면 이전 모델명·분류를 다시 선택할 수 있습니다. 음성 예: “G150XTN03.0 불량 25년 Z등급 이물 3개”</p>
         <p class="message" id="form-message" role="status" aria-live="polite"></p>
       </section>
 
@@ -959,33 +966,44 @@
         const STORAGE_KEY = "panel-inventory-counter-v1";
         const STORAGE_BACKUP_KEY = "panel-inventory-counter-backup-v1";
         const CURRENT_BOX_KEY = "panel-inventory-counter-current-box-v1";
-        const GROUPS = ["양품", "불량", "폐기", "기타"];
+        const HISTORY_KEY = "panel-inventory-counter-history-v1";
+        const HISTORY_BACKUP_KEY = "panel-inventory-counter-history-backup-v1";
+        const GROUPS = ["양품", "불량", "폐기", "없음", "기타"];
         const GRADES = ["Z", "P", "N", "없음"];
         const GRADE_INPUTS = [...GRADES, "등급없음"];
         const SUGGESTIONS = {
           양품: ["양품"],
           불량: [
-            "불량화소 SpecOut",
-            "B존 불량화소",
             "이물",
+            "이물 A존",
+            "이물 B존",
+            "녹",
             "얼룩",
             "무라",
             "빛샘",
-            "노란얼룩(빛샘)",
+            "노란얼룩",
             "기포"
           ],
           폐기: [
-            "스크래치",
-            "커넥터파손",
+            "커넥터 파손",
             "파손",
+            "스크래치",
             "백라이트 불량",
             "출력불량",
-            "색상불량",
             "라인디펙트",
             "화면미출력"
           ],
+          없음: ["불량화소 SpecOut", "불량화소 A존", "불량화소 B존"],
           기타: ["기타"]
         };
+        const AUTO_GROUP_LOOKUP = new Map(
+          [
+            ["불량", SUGGESTIONS["불량"]],
+            ["폐기", SUGGESTIONS["폐기"]],
+            ["없음", [...SUGGESTIONS["없음"], "A존 불량화소", "B존 불량화소"]]
+          ].flatMap(([group, categories]) => categories.map((category) => [category.replace(/\s+/g, "").toLocaleLowerCase("ko-KR"), group]))
+        );
+        AUTO_GROUP_LOOKUP.set("노란얼룩(빛샘)", "불량");
 
         const els = {
           form: document.querySelector("#entry-form"),
@@ -1001,6 +1019,7 @@
           nextBoxButton: document.querySelector("#next-box-button"),
           currentBox: document.querySelector("#current-box"),
           exportButton: document.querySelector("#export-button"),
+          modelSuggestions: document.querySelector("#model-suggestions"),
           suggestions: document.querySelector("#category-suggestions"),
           message: document.querySelector("#form-message"),
           search: document.querySelector("#search"),
@@ -1016,6 +1035,7 @@
 
         let state = loadState();
         let currentBox = loadCurrentBox();
+        let history = loadHistory();
         let toastTimer;
         let recognition;
         let isListening = false;
@@ -1035,15 +1055,18 @@
                 name: item.name.trim(),
                 categories: item.categories
                   .filter((entry) => entry && typeof entry.category === "string")
-                  .map((entry) => ({
-                    id: String(entry.id || crypto.randomUUID()),
-                    group: GROUPS.includes(entry.group) ? entry.group : "기타",
-                    year: normalizeYear(entry.year),
-                    grade: normalizeGrade(entry.grade),
-                    box: normalizeBoxNumber(entry.box),
-                    category: entry.category.trim(),
-                    quantity: toQuantity(entry.quantity, 0)
-                  }))
+                  .map((entry) => {
+                    const category = entry.category.trim().replace(/\s+/g, " ");
+                    return {
+                      id: String(entry.id || crypto.randomUUID()),
+                      group: inferGroupForCategory(category) || (GROUPS.includes(entry.group) ? entry.group : "기타"),
+                      year: normalizeYear(entry.year),
+                      grade: normalizeGrade(entry.grade),
+                      box: normalizeBoxNumber(entry.box),
+                      category,
+                      quantity: toQuantity(entry.quantity, 0)
+                    };
+                  })
               }))
               .filter((item) => item.name);
             } catch {
@@ -1065,12 +1088,67 @@
           }
         }
 
+        function emptyHistory() {
+          return {
+            models: [],
+            categories: Object.fromEntries(GROUPS.map((group) => [group, []]))
+          };
+        }
+
+        function addHistoryValue(values, value, newestFirst = false) {
+          const cleaned = String(value || "").trim().replace(/\s+/g, " ");
+          if (!cleaned) return;
+          const duplicateIndex = values.findIndex((candidate) => normalize(candidate) === normalize(cleaned));
+          if (duplicateIndex >= 0 && !newestFirst) return;
+          if (duplicateIndex >= 0) values.splice(duplicateIndex, 1);
+          if (newestFirst) values.unshift(cleaned);
+          else values.push(cleaned);
+          if (values.length > 80) values.length = 80;
+        }
+
+        function loadHistory() {
+          const restored = emptyHistory();
+          for (const key of [HISTORY_KEY, HISTORY_BACKUP_KEY]) {
+            try {
+              const parsed = JSON.parse(localStorage.getItem(key) || "null");
+              if (!parsed || typeof parsed !== "object") continue;
+              if (Array.isArray(parsed.models)) {
+                parsed.models.forEach((value) => addHistoryValue(restored.models, value));
+              }
+              for (const group of GROUPS) {
+                if (Array.isArray(parsed.categories?.[group])) {
+                  parsed.categories[group].forEach((value) => addHistoryValue(restored.categories[group], value));
+                }
+              }
+              break;
+            } catch {
+              // Try the backup copy when the primary history cannot be read.
+            }
+          }
+
+          for (const item of state) {
+            addHistoryValue(restored.models, item.name);
+            for (const entry of item.categories) {
+              addHistoryValue(restored.categories[entry.group] || restored.categories["기타"], entry.category);
+            }
+          }
+          return restored;
+        }
+
+        function rememberHistory(itemName, group, category) {
+          addHistoryValue(history.models, itemName, true);
+          addHistoryValue(history.categories[group] || history.categories["기타"], category, true);
+        }
+
         function saveState() {
           try {
             const payload = JSON.stringify(state);
             localStorage.setItem(STORAGE_KEY, payload);
             localStorage.setItem(STORAGE_BACKUP_KEY, payload);
             localStorage.setItem(CURRENT_BOX_KEY, String(currentBox));
+            const historyPayload = JSON.stringify(history);
+            localStorage.setItem(HISTORY_KEY, historyPayload);
+            localStorage.setItem(HISTORY_BACKUP_KEY, historyPayload);
             return true;
           } catch {
             setMessage("브라우저 저장에 실패했습니다. Excel로 내보내 기록을 보관해 주세요.");
@@ -1087,6 +1165,14 @@
           return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("ko-KR");
         }
 
+        function normalizeCategoryKey(value) {
+          return normalize(String(value || "")).replace(/\s+/g, "");
+        }
+
+        function inferGroupForCategory(category) {
+          return AUTO_GROUP_LOOKUP.get(normalizeCategoryKey(category)) || null;
+        }
+
         function normalizeBoxNumber(value) {
           const box = Number.parseInt(value, 10);
           return Number.isFinite(box) && box >= 1 ? box : 1;
@@ -1094,10 +1180,14 @@
 
         function normalizeYear(value) {
           if (value == null || value === "" || value === "없음") return "없음";
-          const digits = String(value).match(/\d{2,4}/)?.[0];
+          const digits = String(value).match(/\d{1,4}/)?.[0];
           if (!digits) return "없음";
-          const year = digits.length === 2 ? Number(`20${digits}`) : Number(digits);
-          return year >= 2000 && year <= 2099 ? String(year) : "없음";
+          if (digits.length <= 2) {
+            const year = Number(digits);
+            return year >= 0 && year <= 99 ? String(year).padStart(2, "0") : "없음";
+          }
+          const year = Number(digits);
+          return year >= 2000 && year <= 2099 ? String(year).slice(-2) : "없음";
         }
 
         function normalizeGrade(value) {
@@ -1106,8 +1196,12 @@
           return GRADES.includes(grade) ? grade : "없음";
         }
 
+        function groupLabel(group) {
+          return group === "없음" ? "구분 없음" : group;
+        }
+
         function classificationLabel(entry) {
-          const year = entry.year === "없음" ? "연도 없음" : `${entry.year}년`;
+          const year = entry.year === "없음" ? "연도 없음" : entry.year;
           const grade = entry.grade === "없음" ? "등급없음" : `${entry.grade}등급`;
           return `${year} · ${grade}`;
         }
@@ -1144,15 +1238,28 @@
           const options = [];
           for (let year = currentYear + 1; year >= currentYear - 15; year -= 1) {
             const option = document.createElement("option");
-            option.value = String(year);
-            option.textContent = `${year}년`;
+            option.value = String(year).slice(-2);
+            option.textContent = String(year).slice(-2);
             options.push(option);
           }
           els.year.append(...options);
         }
 
+        function updateModelSuggestions() {
+          els.modelSuggestions.replaceChildren(
+            ...history.models.map((value) => {
+              const option = document.createElement("option");
+              option.value = value;
+              return option;
+            })
+          );
+        }
+
         function updateSuggestions() {
-          const options = SUGGESTIONS[els.group.value] || SUGGESTIONS["기타"];
+          const saved = history.categories[els.group.value] || [];
+          const builtIn = SUGGESTIONS[els.group.value] || SUGGESTIONS["기타"];
+          const options = [];
+          [...saved, ...builtIn].forEach((value) => addHistoryValue(options, value));
           els.suggestions.replaceChildren(
             ...options.map((value) => {
               const option = document.createElement("option");
@@ -1160,6 +1267,15 @@
               return option;
             })
           );
+        }
+
+        function applyAutomaticGroup() {
+          const inferredGroup = inferGroupForCategory(els.category.value);
+          if (!inferredGroup || els.group.value === inferredGroup) return inferredGroup;
+          els.group.value = inferredGroup;
+          updateSuggestions();
+          setMessage(`“${els.category.value.trim()}” 분류는 ${inferredGroup === "없음" ? "구분 없음" : inferredGroup}으로 자동 설정됩니다.`, true);
+          return inferredGroup;
         }
 
         function setMessage(text, success = false) {
@@ -1177,7 +1293,7 @@
         function addInventoryCount(input) {
           const itemName = String(input.itemName || "").trim().replace(/\s+/g, " ");
           if (input.group != null && !GROUPS.includes(input.group)) {
-            throw new Error("구분은 양품, 불량, 폐기, 기타 중에서 선택해 주세요.");
+            throw new Error("구분은 양품, 불량, 폐기, 없음, 기타 중에서 선택해 주세요.");
           }
           if (input.grade != null && input.grade !== "" && !GRADE_INPUTS.includes(String(input.grade).toUpperCase())) {
             throw new Error("등급은 Z, P, N, 등급없음 중에서 선택해 주세요.");
@@ -1189,13 +1305,13 @@
             input.year !== "없음" &&
             normalizedInputYear === "없음"
           ) {
-            throw new Error("연도는 4자리 숫자 또는 없음으로 입력해 주세요.");
+            throw new Error("연도는 2자리 숫자 또는 없음으로 입력해 주세요.");
           }
-          const group = input.group || "기타";
+          const category = String(input.category || "").trim().replace(/\s+/g, " ");
+          const group = inferGroupForCategory(category) || input.group || "기타";
           const year = normalizedInputYear;
           const grade = normalizeGrade(input.grade);
           const box = normalizeBoxNumber(input.box || currentBox);
-          const category = String(input.category || "").trim().replace(/\s+/g, " ");
           const quantity = toQuantity(input.quantity, 0);
 
           if (!itemName) throw new Error("항목명을 입력해 주세요.");
@@ -1223,6 +1339,9 @@
             item.categories.push(entry);
           }
 
+          rememberHistory(item.name, group, entry.category);
+          updateModelSuggestions();
+          updateSuggestions();
           saveState();
           render();
           return {
@@ -1333,7 +1452,7 @@
           const badge = document.createElement("span");
           badge.className = "badge";
           badge.dataset.group = entry.group;
-          badge.textContent = entry.group;
+          badge.textContent = groupLabel(entry.group);
 
           const meta = document.createElement("span");
           meta.className = "classification-meta";
@@ -1397,7 +1516,7 @@
               section.className = "summary-group";
               const heading = document.createElement("div");
               heading.className = "summary-group__title";
-              heading.innerHTML = `<strong>${group}</strong><span>${groupTotal.toLocaleString("ko-KR")}</span>`;
+              heading.innerHTML = `<strong>${groupLabel(group)}</strong><span>${groupTotal.toLocaleString("ko-KR")}</span>`;
               section.append(heading);
 
               const detail = document.createElement("div");
@@ -1446,7 +1565,7 @@
             .replace(/등급\s*없음/g, "등급없음")
             .replace(/\s+/g, " ");
 
-          const groupMatch = text.match(/(?:^|\s)(양품|불량|폐기|기타)(?=\s|$)/);
+          const groupMatch = text.match(/(?:^|\s)(양품|불량|폐기|없음|기타)(?=\s|$)/);
           const group = groupMatch?.[1] || els.group.value;
           let itemName = "";
           let remainder = text;
@@ -1504,12 +1623,13 @@
             .replace(/\s+/g, " ")
             .trim();
 
+          const category = remainder || (group === "양품" ? "양품" : "");
           return {
             itemName,
-            group,
+            group: inferGroupForCategory(category) || group,
             year,
             grade,
-            category: remainder || (group === "양품" ? "양품" : ""),
+            category,
             quantity
           };
         }
@@ -1522,9 +1642,10 @@
           els.grade.value = parsed.grade;
           els.category.value = parsed.category;
           els.quantity.value = String(parsed.quantity);
+          applyAutomaticGroup();
           updateSuggestions();
 
-          const year = parsed.year === "없음" ? "연도 없음" : `${parsed.year}년`;
+          const year = parsed.year === "없음" ? "연도 없음" : parsed.year;
           const grade = parsed.grade === "없음" ? "등급없음" : `${parsed.grade}등급`;
           const missing = [
             !parsed.itemName ? "항목명" : "",
@@ -1625,7 +1746,7 @@
                 values: [
                   normalizeBoxNumber(entry.box),
                   item.name,
-                  entry.group,
+                  groupLabel(entry.group),
                   entry.year === "없음" ? "" : entry.year,
                   entry.grade === "없음" ? "등급없음" : entry.grade,
                   entry.category,
@@ -1660,7 +1781,7 @@
             [...summary[group].values()]
               .filter((entry) => entry.quantity > 0)
               .map((entry) => [
-                group,
+                groupLabel(group),
                 entry.year === "없음" ? "" : entry.year,
                 entry.grade === "없음" ? "등급없음" : entry.grade,
                 entry.category,
@@ -1771,6 +1892,7 @@
             els.category.placeholder = `예: ${(SUGGESTIONS[els.group.value] || ["기타"])[0]}`;
           }
         });
+        els.category.addEventListener("input", applyAutomaticGroup);
         els.search.addEventListener("input", render);
 
         function registerWebMcpTools() {
@@ -1789,13 +1911,13 @@
           register({
             name: "add_inventory_count",
             title: "재고 수량 추가",
-            description: "항목명, 구분, 연도, 등급, 상세 분류와 수량을 현재 박스의 재고 집계에 추가합니다. 연도와 등급을 생략하면 없음으로 처리합니다.",
+            description: "항목명, 구분, 연도, 등급, 상세 분류와 수량을 현재 박스의 재고 집계에 추가합니다. 지정된 상세 분류는 불량, 폐기 또는 구분 없음으로 자동 분류하며, 연도와 등급을 생략하면 없음으로 처리합니다.",
             inputSchema: {
               type: "object",
               properties: {
                 itemName: { type: "string", minLength: 1 },
                 group: { type: "string", enum: GROUPS },
-                year: { type: "string", description: "4자리 연도 또는 없음" },
+                year: { type: "string", description: "2자리 연도 또는 없음" },
                 grade: { type: "string", enum: GRADE_INPUTS },
                 category: { type: "string", minLength: 1 },
                 quantity: { type: "integer", minimum: 1 }
@@ -1841,10 +1963,12 @@
           advanceBox,
           returnToPreviousBox,
           resetEntryForm,
-          getState: () => JSON.parse(JSON.stringify(state))
+          getState: () => JSON.parse(JSON.stringify(state)),
+          getHistory: () => JSON.parse(JSON.stringify(history))
         };
 
         populateYears();
+        updateModelSuggestions();
         updateSuggestions();
         setupVoiceInput();
         saveState();
