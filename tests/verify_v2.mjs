@@ -77,7 +77,6 @@ const state=page=>page.evaluate(()=>panelInventoryCounter.getState());
 const action=(page,name,value)=>page.locator(`[data-act="${name}"]`+(value===undefined?'':`[data-value="${value}"]`)).click();
 const sample={model:'G150XTN03.5',group:'불량',year:'25',grade:'Z',category:'이물',quantity:3};
 async function upload(page,file) {
-  await page.locator('#dataMenu summary').click();
   await action(page,'import');
   await page.locator('#file').setInputFiles(file);
   await page.waitForFunction(()=>!document.getElementById('submit').disabled || document.getElementById('error').textContent);
@@ -100,7 +99,9 @@ async function exported(page) {
     return {sheets,total,imported:panelInventoryCounter.parseImport(xml,'roundtrip.xls').data};
   });
 }
-const previewRows=page=>page.locator('.matrix tr').evaluateAll(rows=>rows.map(r=>[...r.cells].map(c=>c.textContent)));
+const matrixRows=(page,selector)=>page.locator(selector).evaluateAll(rows=>
+  rows.map(r=>[...r.cells].map(c=>c.dataset.value??c.textContent)));
+const previewRows=page=>matrixRows(page,'.matrix tr:not(.totals)');
 function checkRow(row) {
   assert.equal(row.length,33);
   const key=row.slice(0,5).join(' ');
@@ -180,7 +181,7 @@ describe('실제 바탕화면 .xls 두 파일',()=>{
     const expected=matrix.map(row=>row.map(String));
     assert.deepEqual(await previewRows(page),expected);
     for(const input of inputs) {
-      await page.selectOption('#zoneFilter',input.zone);
+      await action(page,'filterZone',input.zone);
       const filtered=await previewRows(page);
       assert.deepEqual(filtered,[columns,...expected.slice(1).filter(r=>r[0]===input.zone)]);
       assert.equal(sum(filtered.slice(1).map(row=>row[5])),input.panels);
@@ -321,32 +322,34 @@ test('음성 입력 14주차, 14주, W14, 주차 생략, 연도 없는 라벨, �
   assert.equal((await state(page)).boxes.length,0);
 });
 
-test('여섯 단계, 선택 주차, 수정·병합, 파레트, 엑셀과 JSON 복원',async t=>{
+test('한 화면 입력, 선택 주차, 수정·병합, 파레트, 엑셀과 JSON 복원',async t=>{
   const page=await openApp(t);
   assert.deepEqual((await state(page)).zones,zones);
-  assert.equal(await page.locator('#steps button').count(),6);
+  for (const id of ['modelQuery','group','years','grades','symptoms','qtyEdit'])
+    assert.ok(await page.locator('#'+id).isVisible(),id);
   assert.deepEqual(await page.locator('#quickNotes button').allInnerTexts(),
     ['라벨교체품','제거불가','보호필름X','1 No Label','재검수 필요']);
   const shelf=page.getByLabel('파레트 / 세부 위치',{exact:true});
-  assert.equal(await shelf.getAttribute('placeholder'),'예: P-1 파레트, 27인치 파레트');
+  assert.equal(await shelf.getAttribute('placeholder'),'파레트 / 위치');
   await shelf.fill('P-1 파레트');
   await shelf.press('Enter');
-  await action(page,'pick',sample.model);
-  await action(page,'pick','불량');
+  await action(page,'model',sample.model);
+  await page.selectOption('#group','불량');
   assert.equal(await page.locator('#weekInput').inputValue(),'');
   await page.fill('#weekInput','4');
   await action(page,'clearWeek');
-  await action(page,'pick','25');
+  await action(page,'year','25');
   await page.fill('#weekInput','54');
-  await action(page,'pick','Z');
+  await action(page,'grade','Z');
   assert.match(await page.locator('#toast').innerText(),/주차/);
   await page.fill('#weekInput','14');
-  await action(page,'pick','Z');
-  await action(page,'pick','이물');
+  await action(page,'grade','Z');
+  await action(page,'symptom','이물');
   assert.match(await page.locator('#live').innerText(),/25년 14주 · Z등급/);
-  await action(page,'pick','3');
+  await action(page,'quantity','3');
   await action(page,'apply');
-  await action(page,'step','2');
+  assert.equal(await page.locator('#weekInput').inputValue(),'');
+  await page.fill('#weekInput','5');
   await action(page,'clearWeek');
   await action(page,'apply');
   const labels=await page.locator('#previewList .meta small').allInnerTexts();
@@ -625,4 +628,40 @@ test('Code.gs 재고상세 주차 열, 실제 71박스 동기화, 분할 저장�
   assert.equal(pull().historyLog.length,remote.historyLog.length+1);
   assert.deepEqual(pull().boxes,(await state(page)).boxes);
   assert.equal(counts(pull().boxes).panels,637);
+});
+
+test('다중 엑셀 한 번에 불러오기(병합·교체) 및 모바일 상단 작업자 버튼 잘림 없음',async t=>{
+  const page=await openApp(t);
+  await page.setViewportSize({width:390,height:844});
+  const mobileHeader=await page.evaluate(()=>{
+    const worker=document.querySelector('[data-act="worker"]');
+    const name=document.getElementById('workerName');
+    const sync=document.getElementById('syncButton');
+    return {
+      overflow:document.documentElement.scrollWidth>window.innerWidth,
+      workerWidth:worker.getBoundingClientRect().width,
+      nameClipped:name.scrollWidth>name.clientWidth+1,
+      syncClipped:sync.scrollWidth>sync.clientWidth+1,
+      sameRow:Math.abs(worker.getBoundingClientRect().top-sync.getBoundingClientRect().top)<4
+    };
+  });
+  assert.equal(mobileHeader.overflow,false);
+  assert.ok(mobileHeader.workerWidth>=72,'mobile worker button should fit label cleanly');
+  assert.equal(mobileHeader.nameClipped,false);
+  assert.equal(mobileHeader.syncClipped,false);
+  assert.equal(mobileHeader.sameRow,true);
+
+  await page.setViewportSize({width:1280,height:900});
+  await page.locator('[data-act="import"]').click();
+  await page.locator('#file').setInputFiles(inputs.map(i=>join(directory,i.file)));
+  await page.locator('#importPreview').getByText('총 2개 파일 선택됨').waitFor();
+  assert.match(await page.locator('#importPreview').innerText(),/71박스.*634개/);
+  await page.locator('#importMode').selectOption('replace');
+  await page.locator('#submit').click();
+  const after=await state(page);
+  assert.deepEqual(counts(after.boxes),{boxes:71,rows:203,mixed:9,panels:634});
+  assert.equal(after.boxes[0].code,'BOX-001');
+  assert.equal(after.boxes[0].zone,'8층');
+  assert.equal(after.boxes[34].code,'BOX-035');
+  assert.equal(after.boxes[34].zone,'지하');
 });
