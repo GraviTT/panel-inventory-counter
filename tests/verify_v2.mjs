@@ -33,6 +33,7 @@ test('앱과 Code.gs 문법, 복사용 코드와 연결 안내서 일치',()=>{
   assert.equal(scripts.length,1);
   new Script(scripts[0][1],{filename:'dist/index.html'});
   new Script(gs,{filename:'Code.gs'});
+  assert.equal(html.split('id="appsSource">')[1].split('</script>')[0],gs,'Apps Script 원본 바이트 일치');
   assert.equal(sourceOf('appsSource'),gs.trim().replaceAll('\r\n','\n'));
   const guide=readFileSync(new URL('../docs/GOOGLE_SHEETS_SYNC_GUIDE.md',import.meta.url),'utf8');
   assert.equal(sourceOf('guideSource'),guide.trim().replaceAll('\r\n','\n'));
@@ -664,4 +665,443 @@ test('다중 엑셀 한 번에 불러오기(병합·교체) 및 모바일 상단
   assert.equal(after.boxes[0].zone,'8층');
   assert.equal(after.boxes[34].code,'BOX-035');
   assert.equal(after.boxes[34].zone,'지하');
+});
+
+
+const v2Key='panel-inventory-counter-v2';
+const activeBox=page=>page.evaluate(()=>active());
+async function downloaded(page,selector) {
+  const [file]=await Promise.all([page.waitForEvent('download'),page.locator(selector).click()]);
+  const text=readFileSync(await file.path(),'utf8');
+  return {name:file.suggestedFilename(),text};
+}
+async function changeAmount(page,value) {
+  const amount=page.locator('#previewList .amount').first();
+  await amount.fill(String(value));
+  await amount.press('Enter');
+}
+async function checkScope(page,boxes,panels) {
+  assert.deepEqual(await page.locator('#metrics .metricValue strong').allTextContents(),[String(boxes),String(panels)]);
+  await action(page,'tab','1');
+  assert.equal(sum((await page.locator('#results .count').allTextContents()).map(s=>s.match(/\d+/)[0])),panels);
+  const label=(await state(page)).quarter.confirmedOnly?'4분기 확정 기준':'미확인 포함 전체 기준';
+  assert.equal(await page.locator('.scopeBadge').innerText(),label);
+  await action(page,'tab','2');
+  assert.equal(await page.locator('.scopeBadge').innerText(),label);
+  assert.equal(await page.locator('#sortingPreview .count').innerText(),`총 ${panels}개`);
+  assert.equal(sum((await previewRows(page)).slice(1).map(r=>r[5])),panels);
+  assert.equal(sum((await page.locator('.groupCard h3>span:last-child').allTextContents()).map(s=>s.match(/\d+/)[0])),panels);
+  assert.equal(sum((await page.evaluate(()=>panelInventoryCounter.getSortingRows())).map(r=>r.total)),panels);
+  const report=await exported(page);
+  assert.equal(report.total,panels);
+  assert.equal(report.imported.boxes.length,boxes);
+  assert.equal(counts(report.imported.boxes).panels,panels);
+  for (const [sheet,index] of [['박스 현황',6],['박스별 재고 상세',9],['모델별 합계',6],['Sorting LCD',5]])
+    assert.equal(sum(report.sheets[sheet].slice(1).map(r=>r[index])),panels,sheet);
+  return report;
+}
+
+describe('v2.2 분기 이식 · 실사',()=>{
+  let q3,q4;
+  before(async()=>{
+    const page=await openApp();
+    try {
+      for (const input of inputs) await upload(page,join(directory,input.file));
+      q3=await state(page);
+      await action(page,'quarter');
+      assert.equal(await page.locator('#targetQuarter').inputValue(),'2026-Q4');
+      assert.equal(await page.locator('#autoAdvance').isChecked(),true);
+      await action(page,'startQuarter');
+      assert.equal((await state(page)).quarter.auditActive,false);
+      await page.locator('#submit').click();
+      q4=await state(page);
+    } finally { await page.close(); }
+  });
+  const during=t=>openApp(t,{[v2Key]:q4});
+
+  test('실제 71박스 원본 보관과 Excel·JSON 다운로드, 실사 시작 시 확정 0개',async t=>{
+    const page=await during(t),data=await state(page);
+    assert.equal(q3.quarter.current,'2026-Q3');
+    assert.equal(data.quarter.current,'2026-Q4');
+    assert.equal(data.quarter.previous,'2026-Q3');
+    assert.equal(data.quarter.auditActive,true);
+    assert.equal(data.quarter.confirmedOnly,true);
+    assert.equal(data.quarter.startedBy,'기본 작업자');
+    assert.ok(Date.parse(data.quarter.startedAt));
+    assert.equal(data.historyLog[0].action,'분기이식');
+    assert.equal(data.quarterArchives.length,1);
+    const archive=data.quarterArchives[0];
+    assert.equal(archive.label,'2026-Q3');
+    assert.deepEqual(archive.counts,{boxes:71,panels:634,rows:203,mixed:9});
+    assert.deepEqual(archive.boxes,q3.boxes);
+    assert.equal(data.boxes.length,71);
+    for (const [idx,b] of data.boxes.entries()) {
+      assert.equal(b.audit.status,'pending');
+      assert.deepEqual(b.audit.baselineItems,q3.boxes[idx].items);
+      assert.equal(b.audit.baselineQty,counts([b]).panels);
+    }
+    assert.match(await page.locator('#auditBanner').innerText(),/0 \/ 71박스 확인 \(0%\)/);
+    await checkScope(page,0,0);
+    await action(page,'quarter');
+    const xls=await downloaded(page,'[data-act=archiveExcel]');
+    assert.match(xls.name,/^패널_재고_2026-Q3_\d{4}-\d\d-\d\d\.xls$/);
+    assert.deepEqual(await page.evaluate(text=>parseImport(text,'Q3.xls').data.boxes,xls.text),q3.boxes);
+    const json=await downloaded(page,'[data-act=archiveJson]');
+    const saved=JSON.parse(json.text);
+    assert.equal(saved.quarter.current,'2026-Q3');
+    assert.deepEqual(saved.boxes,q3.boxes);
+    assert.deepEqual(saved.quarterArchives,[]);
+    assert.deepEqual(await page.evaluate(text=>parseImport(text,'Q3.json').data.boxes,json.text),q3.boxes);
+  });
+
+  test('BOX-001 통과, BOX-002 4→2 수정 후 확정, 범위 전환과 Excel 17열',async t=>{
+    const page=await during(t);
+    assert.equal((await activeBox(page)).code,'BOX-001');
+    assert.match(await page.locator('#auditStrip').innerText(),/변동 없음 · 4분기 적용/);
+    await action(page,'confirmAudit');
+    const first=(await state(page)).boxes[0];
+    assert.equal(first.audit.status,'unchanged');
+    assert.equal(first.audit.verifiedBy,'기본 작업자');
+    assert.ok(Date.parse(first.audit.verifiedAt));
+    assert.equal((await state(page)).historyLog[0].action,'실사통과');
+    assert.equal((await activeBox(page)).code,'BOX-002');
+    assert.equal((await activeBox(page)).items[0].quantity,4);
+    await changeAmount(page,2);
+    assert.equal((await activeBox(page)).audit.status,'pending');
+    assert.match(await page.locator('#auditStrip').innerText(),/3분기 4개 → 2개 \(-2\)/);
+    assert.match(await page.locator('#auditStrip').innerText(),/수정 내용으로 4분기 적용/);
+    assert.deepEqual(await page.evaluate(()=>auditDiff(active())),{baselineQty:4,currentQty:2,delta:-2,changed:true});
+    await checkScope(page,1,9);
+    await action(page,'confirmAudit');
+    const applied=await state(page);
+    assert.equal(applied.boxes[1].audit.status,'modified');
+    assert.equal(applied.historyLog[0].action,'실사수정');
+    assert.equal(applied.historyLog[0].delta,-2);
+    assert.match(applied.historyLog[0].summary,/3분기 4→2 \(-2\)/);
+    assert.equal((await activeBox(page)).code,'BOX-003');
+    const report=await checkScope(page,2,11);
+    const [head,one,two]=report.sheets['박스 현황'];
+    assert.equal(head.length,17);
+    assert.deepEqual(head.slice(-5),['실사상태','이전분기수량','증감','확인일시','확인자']);
+    assert.deepEqual(one.slice(-5),['통과',9,0,first.audit.verifiedAt,'기본 작업자']);
+    assert.deepEqual(two.slice(-5),['수정',4,-2,applied.boxes[1].audit.verifiedAt,'기본 작업자']);
+    assert.ok(report.imported.historyLog.every(h=>['BOX-001','BOX-002'].includes(h.boxCode)));
+    const file=await downloaded(page,'header [data-act=excel]');
+    assert.match(file.name,/^패널_재고_2026-Q4_\d{4}-\d\d-\d\d\.xls$/);
+    assert.deepEqual(await page.evaluate(text=>parseImport(text,'Q4.xls').data.boxes,file.text),report.imported.boxes);
+    await action(page,'scope','all');
+    const all=await checkScope(page,71,632);
+    assert.equal(all.sheets['박스 현황'][3].at(-5),'미확인');
+    await action(page,'scope','confirmed');
+    await checkScope(page,2,11);
+    assert.deepEqual((await state(page)).quarterArchives[0].boxes,q3.boxes);
+  });
+
+  test('원본 복원, 미확인 취소, 비움 적용, 신규 자동 확인과 JSON 실사 복구',async t=>{
+    const page=await during(t);
+    await action(page,'quarter');
+    await page.locator('#autoAdvance').uncheck();
+    await page.locator('#modal .modalFoot [data-act=close]').click();
+    await action(page,'next');
+    await changeAmount(page,2);
+    await action(page,'restoreAudit');
+    assert.deepEqual((await activeBox(page)).items,q3.boxes[1].items);
+    assert.equal((await activeBox(page)).audit.status,'pending');
+    await changeAmount(page,1);
+    await action(page,'confirmAudit');
+    assert.equal((await activeBox(page)).audit.status,'modified');
+    await action(page,'restoreAudit');
+    assert.equal((await activeBox(page)).audit.status,'unchanged');
+    assert.deepEqual((await activeBox(page)).items,q3.boxes[1].items);
+    await action(page,'resetAudit');
+    assert.equal((await activeBox(page)).audit.verifiedAt,'');
+    await page.locator('#auditStrip [data-act=emptyAudit]').click();
+    assert.match(await page.locator('#modal').innerText(),/BOX-002를 비움 처리하고 4분기 적용할까요/);
+    await page.locator('#submit').click();
+    assert.equal((await activeBox(page)).audit.status,'empty');
+    assert.deepEqual((await activeBox(page)).items,[]);
+    assert.equal((await state(page)).historyLog[0].delta,-4);
+    await action(page,'new');
+    await page.locator('#submit').click();
+    const added=await activeBox(page);
+    assert.equal(added.code,'BOX-072');
+    assert.equal(added.audit.status,'new');
+    assert.equal(added.audit.baselineQty,0);
+    await page.evaluate(item=>{receive(item);refresh();},sample);
+    assert.equal((await activeBox(page)).audit.status,'new');
+    await checkScope(page,2,3);
+    const raw=await page.evaluate(()=>JSON.stringify(backupData()));
+    const restored=await openApp(t);
+    await upload(restored,{name:'Q4.json',mimeType:'application/json',buffer:Buffer.from(raw)});
+    await restored.reload();
+    const saved=await state(restored);
+    assert.deepEqual(saved.quarter,(await state(page)).quarter);
+    assert.deepEqual(saved.boxes,(await state(page)).boxes);
+    assert.deepEqual(saved.quarterArchives[0].boxes,q3.boxes);
+    await checkScope(restored,2,3);
+  });
+
+
+  test('동일 수량의 위치·항목 변경, 혼합 박스 부분 수정과 박스 간 이동, 재확인 상태',async t=>{
+    const page=await during(t);
+    const result=await page.evaluate(item=>{
+      const b=active(),second=db.boxes[1],diff=()=>auditDiff(b).changed;
+      b.items.reverse();
+      const reordered=diff();
+      const changes=Object.entries({model:'다른모델',group:'기타',year:'24',week:'13',grade:'P',category:'다른 분류',note:'검사'})
+        .map(([key,value])=>{
+          const i=b.items[1],old=i[key];
+          i[key]=value;
+          const changed=diff();
+          i[key]=old;
+          return changed;
+        });
+      updateBox(b.id,{location:'P-2'});
+      const location=diff();
+      updateBox(b.id,{location:'',zone:'7층'});
+      const zone=diff();
+      receive(item);undo();outbound(b.id,b.items[0].id,1,'출고');
+      moveItems(second.id,second.items[0].id,1,b.id);
+      const modified=auditDiff(b);
+      const pending=[b,second].map(x=>x.audit.status);
+      reviseAudit(b.id,true);reviseAudit(second.id,true);
+      db.quarter.autoAdvance=false;
+      confirmAudit(second.id);
+      prefs.actor='재확인자';
+      updateBox(second.id,{location:'P-9'});
+      const moved=structuredClone(second.audit);
+      updateBox(second.id,{location:''});
+      const back=second.audit.status;
+      outbound(second.id,second.items[0].id,4,'삭제','삭제');
+      return {reordered,changes,location,zone,modified,pending,moved,back,end:second.audit.status};
+    },sample);
+    assert.equal(result.reordered,false);
+    assert.ok(result.changes.every(Boolean));
+    assert.ok(result.zone && result.location);
+    assert.deepEqual(result.modified,{changed:true,currentQty:9,baselineQty:9,delta:0});
+    assert.deepEqual(result.pending,['pending','pending']);
+    assert.equal(result.moved.verifiedBy,'재확인자');
+    assert.equal(result.moved.status,'modified');
+    assert.equal(result.back,'unchanged');
+    assert.equal(result.end,'empty');
+    assert.deepEqual((await state(page)).quarterArchives[0].boxes,q3.boxes);
+  });
+
+  test('목록 상태 필터·빠른 통과와 같은 구역 우선 이동',async t=>{
+    const page=await during(t);
+    await page.selectOption('#zone','지하');
+    await action(page,'filterAudit','changed');
+    assert.equal(await page.locator('[data-card]').count(),1);
+    assert.equal(await page.locator('[data-act=quickPass]').count(),0);
+    await action(page,'confirmAudit');
+    assert.equal((await activeBox(page)).code,'BOX-035');
+    await action(page,'filterAudit','pending');
+    assert.equal(await page.locator('[data-card]').count(),70);
+    await action(page,'quickPass',q4.boxes[1].id);
+    assert.equal((await activeBox(page)).code,'BOX-003');
+    await action(page,'filterAudit','confirmed');
+    assert.deepEqual(await page.locator('.auditBadge').allTextContents(),['수정 0','통과']);
+    await page.locator('#auditBanner [data-act=nextPending]').click();
+    assert.equal((await activeBox(page)).code,'BOX-004');
+    await action(page,'filterAudit','');
+    assert.equal(await page.locator('[data-card]').count(),71);
+  });
+
+  test('마감 시 미확인 유지와 명시적 일괄 통과, 연도 변경 및 최근 8개 보관',async t=>{
+    const page=await during(t);
+    await action(page,'confirmAudit');
+    await action(page,'quarter');
+    await action(page,'finishQuarter');
+    assert.equal(await page.locator('#passPending').isChecked(),false);
+    assert.match(await page.locator('#modal').innerText(),/미확인 70박스/);
+    await page.locator('#submit').click();
+    const closed=await state(page);
+    assert.equal(closed.quarter.auditActive,false);
+    assert.equal(closed.boxes.filter(b=>b.audit.status==='pending').length,70);
+    assert.equal(closed.historyLog[0].action,'실사마감');
+    assert.equal(await page.locator('#auditBanner').isVisible(),false);
+    assert.equal((await exported(page)).total,634);
+    await action(page,'quarter');
+    assert.equal(await page.locator('#targetQuarter').inputValue(),'2027-Q1');
+    await action(page,'startQuarter');
+    await page.locator('#submit').click();
+    await action(page,'quarter');
+    await action(page,'finishQuarter');
+    await page.locator('#passPending').check();
+    await page.locator('#submit').click();
+    assert.ok((await state(page)).boxes.every(b=>b.audit.status==='unchanged'));
+    const labels=await page.evaluate(()=>{
+      for (let i=0;i<8;i++) {
+        startQuarter(nextQuarter(db.quarter.current));
+        finishQuarter();
+      }
+      return db.quarterArchives.map(a=>a.label);
+    });
+    assert.deepEqual(labels,['2028-Q4','2028-Q3','2028-Q2','2028-Q1','2027-Q4','2027-Q3','2027-Q2','2027-Q1']);
+  });
+
+  test('v2 구버전 기본값, 빈 재고 이식 차단, 분기 이름 변경과 잘못된 백업 거부',async t=>{
+    const page=await openApp(t);
+    await action(page,'quarter');
+    assert.equal(await page.locator('[data-act=startQuarter]').isDisabled(),true);
+    await page.fill('#currentQuarter','2026-Q4');
+    await action(page,'saveQuarter');
+    assert.equal(await page.locator('#quarterButton').innerText(),'2026-Q4');
+    assert.equal(await page.locator('#targetQuarter').inputValue(),'2027-Q1');
+    const old=structuredClone(q3);
+    delete old.quarter;delete old.quarterArchives;
+    for (const b of old.boxes) delete b.audit;
+    const legacy=await openApp(t,{[v2Key]:old});
+    assert.equal((await state(legacy)).quarter.auditActive,false);
+    assert.equal((await exported(legacy)).total,634);
+    const broken=structuredClone(q4);
+    broken.boxes[0].audit.baselineQty=8;
+    await assert.rejects(page.evaluate(b=>parseImport(JSON.stringify(b),'Q4.json'),broken),/이전 분기/);
+  });
+
+
+  test('Code.gs 관리자 이식 전파, 같은 버전에서 작업자별 통과·수정 병합, 마감과 시트 열',async t=>{
+    const {sheets,push,pull}=localSheets();
+    const manager=await openApp(t,{[v2Key]:q3});
+    const payload=page=>page.evaluate(()=>syncPayload(db.pending));
+    const submit=async page=>push({...await payload(page),token:'local-test'});
+    const adopt=(page,remote)=>page.evaluate(s=>adoptState(validateData(s),[]),remote);
+    const initial=await submit(manager);
+    assert.ok(initial.ok && initial.accepted,initial.error);
+    await adopt(manager,initial.state);
+    await action(manager,'quarter');
+    await action(manager,'startQuarter');
+    await manager.locator('#submit').click();
+    const rollover=await submit(manager);
+    assert.ok(rollover.ok && rollover.accepted,rollover.error);
+    const shared=pull();
+    assert.equal(shared.quarter.auditActive,true);
+    assert.equal(shared.quarter.current,'2026-Q4');
+    assert.deepEqual(shared.quarterArchives[0].boxes,q3.boxes);
+    assert.equal(push({baseRevision:initial.revision,boxes:[serverBox(8,2)]}).accepted,false);
+    const a=await openApp(t),b=await openApp(t);
+    for (const [page,actor] of [[a,'김담당'],[b,'이담당']]) {
+      await adopt(page,shared);
+      await action(page,'worker');
+      await page.fill('#actor',actor);
+      await page.locator('#submit').click();
+      assert.equal(await page.locator('#quarterButton').innerText(),'2026-Q4 실사');
+    }
+    await action(a,'confirmAudit');
+    await action(b,'next');
+    await changeAmount(b,2);
+    await action(b,'confirmAudit');
+    const pa=await payload(a),pb=await payload(b);
+    assert.equal(pa.baseRevision,pb.baseRevision);
+    assert.equal(pa.boxes.length,1);assert.equal(pb.boxes.length,1);
+    assert.equal(pa.quarterArchives,undefined);
+    const sent=push({...pa,token:'local-test'});
+    assert.ok(sent.ok && sent.accepted,sent.error);
+    const merged=push({...pb,token:'local-test'});
+    assert.ok(merged.ok && merged.accepted && merged.merged,merged.error);
+    assert.deepEqual(merged.conflictBoxes,[]);
+    const remote=pull();
+    assert.deepEqual(remote.boxes.slice(0,2).map(x=>[x.audit.status,x.audit.verifiedBy]),[['unchanged','김담당'],['modified','이담당']]);
+    assert.equal(remote.boxes[1].items[0].quantity,2);
+    assert.deepEqual(remote.quarterArchives,shared.quarterArchives);
+    const [head,one,two]=sheets.get('박스목록').rows;
+    assert.deepEqual(head.slice(-5),["'실사상태","'이전분기수량","'증감","'확인시각","'확인자"]);
+    assert.deepEqual(one.slice(-5),["'통과",9,0,"'"+remote.boxes[0].audit.verifiedAt,"'김담당"]);
+    assert.deepEqual(two.slice(-5),["'수정",4,-2,"'"+remote.boxes[1].audit.verifiedAt,"'이담당"]);
+    const broken=structuredClone(remote.boxes[1]);
+    broken.audit.baselineItems[0].quantity=9;
+    assert.equal(push({baseRevision:remote.revision,boxes:[broken]}).ok,false);
+    broken.audit.baselineQty=9;
+    assert.equal(push({baseRevision:remote.revision,boxes:[broken]}).ok,false,'이식 원본은 덮어쓸 수 없음');
+    const mismatch=structuredClone(remote.boxes[0]);
+    mismatch.items[0].note='변경됨';
+    assert.equal(push({baseRevision:remote.revision,boxes:[mismatch]}).ok,false,'내용이 다르면 통과할 수 없음');
+    const badArchive=structuredClone(remote.quarterArchives);
+    badArchive[0].counts.panels=0;
+    assert.equal(push({baseRevision:remote.revision,quarterArchives:badArchive}).ok,false);
+    assert.equal(push({baseRevision:remote.revision,quarter:{...remote.quarter,current:'2026-Q9'}}).ok,false);
+    assert.equal(pull().revision,remote.revision);
+    await adopt(manager,remote);
+    await checkScope(manager,2,11);
+    await manager.evaluate(()=>finishQuarter());
+    assert.ok((await submit(manager)).accepted);
+    assert.equal(pull().quarter.auditActive,false);
+    assert.equal(push({baseRevision:remote.revision,boxes:[remote.boxes[2]]}).accepted,false);
+  });
+
+  test('분기 미지원 서버에는 전송 보류, 업데이트 후 재시도와 기기별 집계 범위 유지',async t=>{
+    const {push,pull}=localSheets(),manager=await during(t),worker=await openApp(t);
+    let old=true;
+    const methods=[];
+    for (const page of [manager,worker]) {
+      await page.route('https://example.test/exec**',async route=>{
+        const request=route.request();
+        methods.push(request.method());
+        const data=request.method()==='POST'?push(request.postDataJSON()):pull();
+        if (old) {delete data.quarter;delete data.quarterArchives;}
+        await route.fulfill({json:data,headers:{'Access-Control-Allow-Origin':'*'}});
+      });
+      await page.evaluate(()=>{prefs.syncUrl='https://example.test/exec';prefs.token='local-test';});
+    }
+    await action(manager,'scope','all');
+    const sync=(page,mode)=>page.evaluate(async mode=>{
+      await syncNow(mode);
+      return {pending:db.pending.length,message:syncMessage};
+    },mode);
+    const blocked=await sync(manager,'push');
+    assert.ok(blocked.pending>0);
+    assert.match(blocked.message,/Apps Script v2.2/);
+    assert.deepEqual(methods,['GET']);
+    assert.equal(pull().revision,0);
+    old=false;
+    const result=await sync(manager,'push');
+    assert.equal(result.pending,0,result.message);
+    assert.equal((await state(manager)).quarter.confirmedOnly,false);
+    await sync(worker,'pull');
+    assert.equal((await state(worker)).quarter.confirmedOnly,true);
+    assert.equal((await state(worker)).quarter.current,'2026-Q4');
+    await action(worker,'confirmAudit');
+    const sent=await sync(worker,'push');
+    assert.equal(sent.pending,0,sent.message);
+    await sync(manager,'pull');
+    assert.equal((await state(manager)).quarter.confirmedOnly,false);
+    assert.equal((await state(manager)).boxes[0].audit.status,'unchanged');
+    assert.deepEqual((await state(manager)).quarterArchives[0].boxes,q3.boxes);
+  });
+
+  test('실사 중 320·390·1280·1440px 가로 넘침, 상단 기본 작업자·동기화와 실사 버튼 잘림 없음',async t=>{
+    const page=await during(t);
+    await action(page,'confirmAudit');
+    await changeAmount(page,2);
+    for (const width of [320,390,1280,1440]) {
+      await page.setViewportSize({width,height:844});
+      await page.waitForFunction(mobile=>document.getElementById('auditStrip').previousElementSibling.id===
+        (mobile?'strip':'previewTitle'),width<1080);
+      const checkLayout=async()=>{
+        const info=await page.evaluate(()=>{
+          const rect=sel=>document.querySelector(sel).getBoundingClientRect();
+          const clipped=[...document.querySelectorAll('header button,#workerName,#syncButton span,#auditBanner button,#auditStrip button,#modal[open] button')]
+            .filter(el=>el.scrollWidth>el.clientWidth+1 || el.getBoundingClientRect().right>innerWidth+1)
+            .map(el=>el.textContent);
+          return {overflow:document.documentElement.scrollWidth>innerWidth,clipped,
+            worker:document.getElementById('workerName').textContent,
+            sameRow:Math.abs(rect('header [data-act=worker]').top-rect('#syncButton').top)<4,
+            row2:rect('#quarterButton').top>rect('#syncButton').bottom,
+            modalFits:!document.getElementById('modal').open || document.getElementById('modal').scrollWidth<=document.getElementById('modal').clientWidth};
+        });
+        assert.deepEqual(info,{overflow:false,clipped:[],worker:'기본 작업자',sameRow:true,row2:width<=780,modalFits:true},width+'px');
+      };
+      for (const tab of ['0','1','2','3']) {
+        await action(page,'tab',tab);
+        await checkLayout();
+      }
+      await action(page,'quarter');
+      await checkLayout();
+      await page.locator('#modal .modalFoot [data-act=close]').click();
+      // Pending sync text is wider than local mode. Both states must fit.
+      await page.evaluate(()=>{prefs.syncUrl='https://example.test';drawStatus();});
+      await checkLayout();
+      await page.evaluate(()=>{prefs.syncUrl='';drawStatus();});
+    }
+  });
 });

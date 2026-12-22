@@ -25,7 +25,7 @@ button,select,summary,label:has(input[type=checkbox]){cursor:pointer}
 button,summary,.inline,.tag,.toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button,summary{font-weight:650;line-height:1.3;white-space:nowrap;transition:background-color .12s,border-color .12s,color .12s}
 summary::-webkit-details-marker{display:none}
-button:disabled{cursor:default;background:#f1f5f9;color:#64748b;border-color:transparent}
+button:disabled{cursor:default;background:#f1f5f9;color:#52647b;border-color:transparent}
 button:focus-visible,summary:focus-visible{position:relative;z-index:2}
 button:not(:disabled):active{transform:translateY(1px)}
 :focus-visible{outline:3px solid #0d9488;outline-offset:2px}
@@ -286,7 +286,7 @@ details[open]>summary>.chev{transform:rotate(180deg)}
 .matrix tbody tr>:nth-child(19):not(.zero){background:#fff0ef;color:#a52f38}
 .matrix tbody tr>:nth-last-child(-n+2){white-space:normal;min-width:320px;max-width:460px;font-weight:400}
 .matrix tbody tr:hover>*{background:#e7f5fc}
-.matrix tr>.zero{color:#cbd5e1}
+.matrix tr>.zero{color:#52647b}
 
 .modelLine,.logLine,.groupLine{border-top:1px solid #e4eaf1;padding:11px 0}
 .modelLine .wrap{flex:1;justify-content:flex-end}
@@ -602,6 +602,112 @@ a{color:var(--teal)}
   .item .stepper input{width:42px}
   .matrix{--name:109px;--num:46px}
 }
+/* Quarterly audit */
+#quarterButton{border-radius:20px;font-variant-numeric:tabular-nums}
+#quarterButton.running{color:#a8fff0;border-color:#338c88;background:#104341}
+#auditBanner{display:grid;grid-template-columns:auto minmax(80px,1fr) auto auto auto;grid-template-rows:auto auto;
+  gap:7px 16px;align-items:center;padding:13px 17px;margin-bottom:14px;border-color:#b6dfdb}
+.progressHead{font-size:15px;letter-spacing:-.3px}
+.progressHead .tag{font-size:13px}
+#auditBanner progress{display:block;width:100%;height:7px;accent-color:var(--teal);appearance:none;border:0;background:#e5efef;border-radius:6px;overflow:hidden}
+#auditBanner progress::-webkit-progress-bar{background:#e5efef}
+#auditBanner progress::-webkit-progress-value{background:var(--teal);border-radius:6px}
+.auditCounters{font-size:13px;color:#415369;gap:5px 15px}
+.auditCounters span{white-space:nowrap}
+.auditCounters b{color:var(--navy)}
+.auditCounters span:first-child,.auditCounters span:first-child b{color:#87410b;font-weight:700}
+#auditBanner .auditCounters{grid-row:2;grid-column:1/3}
+#auditBanner>button,.scopeControl{grid-row:1/3}
+#auditBanner [data-act=nextPending]{grid-column:3}
+#auditBanner [data-act=manageQuarter]{grid-column:5}
+#auditBanner>button{min-height:36px}
+.scopeControl{grid-column:4;padding:3px;background:#eaf0f4;border-radius:22px;gap:2px}
+.scopeControl button{font-size:13px;min-height:31px;border-radius:18px;padding:5px 11px;border:0;background:transparent;color:#3b5066}
+.scopeControl .selected{background:var(--teal);color:#fff}
+.scopeControl .selected:hover{background:#095d57;color:white}
+#auditStrip{padding:11px 16px 12px;font-size:13px;border-bottom:1px solid var(--line)}
+#auditStrip strong{display:block;margin-bottom:7px}
+.pending{background:#fff6e1;color:#854109}
+.modified{background:#eaf3ff;color:#194c87}
+.verified,.unchanged,.auditBadge.new{background:#e4f7ed;color:#145d3d}
+.auditBadge.empty{background:#e9edf3;color:#384b62}
+.auditActions{gap:6px}
+.auditActions button{min-height:35px;padding:6px 10px;font-size:13px}
+.auditActions .primary{flex:1;font-size:14px}
+.pending .primary{background:#116242;border-color:#116242}
+.auditActions [data-act=nextPending]{margin-left:auto}
+.filterGroups{gap:9px 16px}
+#auditFilter{margin-left:auto}
+#auditFilter .selected{background:var(--teal);border-color:var(--teal)}
+.auditBadge{flex:none}
+.quarterSection{gap:10px}
+.quarterSection+.quarterSection{padding-top:15px;border-top:1px solid var(--line)}
+.quarterSection h3{font-size:16px}
+.quarterSection h3 label{font-size:inherit!important}
+.quarterSection .row button{flex:none}
+.quarterSection .toggle,#passPending{flex-shrink:0}
+.quarterSummary{padding:11px 13px;background:#edf8f7;border-radius:8px;font-size:13px;gap:6px;color:#154e4b}
+.quarterSummary strong{font-size:15px}
+.archiveRow{justify-content:space-between;font-size:13px}
+.archiveRow small{display:block;margin-top:3px;font-size:12px}
+.archiveRow+.archiveRow{border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:1079px){
+  .top [data-act=excel] span{display:none}
+  #auditBanner{gap:6px 10px;padding:11px 13px}
+  #auditStrip{padding:10px 12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center}
+  #auditStrip strong{margin:0}
+  #auditFilter{margin-left:0}
+}
+@media(max-width:930px){
+  .top{gap:5px}
+  #syncButton .syncPrefix{display:none}
+  #auditBanner{grid-template-columns:1fr auto auto}
+  #auditBanner progress{grid-column:1;grid-row:2}
+  #auditBanner .auditCounters{grid-column:1;grid-row:3}
+  #auditBanner [data-act=nextPending]{grid-column:2;grid-row:1}
+  #auditBanner [data-act=manageQuarter]{grid-column:3;grid-row:1}
+  .scopeControl{grid-column:2/4;grid-row:2/4;justify-self:end}
+}
+@media(max-width:780px){
+  #quarterButton{order:4;margin-left:auto}
+  #dataMenu{margin-left:0}
+  .auditActions{width:100%}
+  #auditBanner{grid-template-columns:1fr 22px auto;gap:7px;padding:10px 12px;margin-bottom:10px}
+  .progressHead{grid-column:1/3}
+  #auditBanner [data-act=manageQuarter]{grid-column:3;grid-row:1;justify-self:end;min-height:29px;font-size:12px;padding:4px 8px}
+  #auditBanner progress,#auditBanner .auditCounters{grid-column:1/-1}
+  #auditBanner [data-act=nextPending]{grid-column:2/4;grid-row:4;justify-self:end}
+  .scopeControl{grid-column:1;grid-row:4;justify-self:start}
+  .auditCounters{font-size:12px;gap:5px 11px}
+  .progressHead{font-size:14px}
+  .progressHead .tag{font-size:12px}
+  .quarterSection .toggle,.modalBody .toggle:has(#passPending){white-space:normal;line-height:1.5}
+  .quarterSection input[type=checkbox]{flex:none}
+}
+@media(max-width:600px){
+  #workerName{max-width:clamp(65px,calc(100vw - 319px),96px)}
+  .auditActions .primary{font-size:13px;gap:4px;padding-inline:6px}
+  #auditFilter{width:100%}
+  #auditFilter button{flex:auto;padding-inline:6px}
+  .cardTools:has([data-act=quickPass]) button{padding-inline:4px;font-size:12px}
+  .cardTools:has([data-act=quickPass]) .icon{display:none}
+  .cardTools:has([data-act=quickPass]) .primary .icon{display:block}
+}
+@media(max-width:379px){
+  .top [data-act=import] .icon,.top [data-act=excel] .icon{display:none}
+  #auditBanner{padding:8px;gap:6px}
+  .progressHead{gap:5px;font-size:12px}
+  .progressHead .tag{padding-inline:5px;font-size:11px}
+  .scopeControl button,#auditBanner>button{font-size:12px;padding-inline:7px}
+  .auditCounters{gap:4px 9px}
+  #auditStrip{padding:9px 8px;font-size:12px}
+  .auditActions button{font-size:12px;padding-inline:6px}
+  .auditActions .primary{font-size:12px}
+  .auditActions .icon{display:none}
+  .auditBadge{font-size:11px;padding:5px}
+  [data-card] summary:has(.auditBadge) .boxTags{display:none}
+  #auditFilter button{font-size:11px;padding-inline:3px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @page{size:A4 portrait;margin:9mm}
 @media print{
@@ -632,9 +738,10 @@ a{color:var(--teal)}
     </div>
     <div class="top row">
       <button data-act="import"><i data-icon="upload"></i>불러오기</button>
-      <button data-act="excel"><i data-icon="sheet"></i>Excel 내보내기</button>
+      <button data-act="excel"><i data-icon="sheet"></i>Excel<span>내보내기</span></button>
       <button data-act="worker" title="작업자 변경"><i data-icon="user"></i><span id="workerName"></span></button>
       <button id="syncButton" data-act="sync" title="동기화 설정"></button>
+      <button id="quarterButton" data-act="quarter" title="분기 관리 · 이식"></button>
       <details id="dataMenu">
         <summary>더보기<i data-icon="down"></i></summary>
         <div class="pop panel">
@@ -647,6 +754,7 @@ a{color:var(--teal)}
   </div>
 </header>
 <main class="frame">
+  <section id="auditBanner" class="panel" aria-label="분기 실사 진행 상황" hidden></section>
   <div id="workbench">
     <section class="panel" aria-label="박스 재고 입력" id="entry">
       <div id="strip">
@@ -737,6 +845,7 @@ a{color:var(--teal)}
     </section>
     <aside class="panel" id="preview" aria-label="현재 박스 내용물">
       <div id="previewTitle"></div>
+      <div id="auditStrip" aria-live="polite" hidden></div>
       <div id="previewList" tabindex="0" role="region" aria-label="박스 안 재고"></div>
     </aside>
   </div>
@@ -837,7 +946,7 @@ const SUGGESTIONS = {
 };
 const QUICK_NOTES = ['라벨교체품','제거불가','보호필름X','1 No Label','재검수 필요'];
 const DEFAULT_ZONES = ['8층','7층','지하 2층','지하 3층','연구소'], GROUPS = Object.keys(SUGGESTIONS), GRADES = ['Z','P','N','없음'];
-const ACTIONS = ['입고','출고','수정','박스생성','구역이동','박스간이동','삭제','엑셀가져오기'];
+const ACTIONS = ['입고','출고','수정','박스생성','구역이동','박스간이동','삭제','엑셀가져오기','분기이식','실사통과','실사수정','실사마감'];
 const $ = id => document.getElementById(id);
 const categoryKey = name => clean(name).replace(/\s+/g,'').toLowerCase();
 const AUTO_GROUP_LOOKUP = new Map(GROUPS.flatMap(group =>
@@ -913,8 +1022,17 @@ const codeOf = n => 'BOX-'+String(n).padStart(3,'0');
 const boxNumber = s => Number(/^BOX-(\d+)$/i.exec(s)?.[1]) || 0;
 const suggested = s => /^\d+$/.test(clean(s)) ? codeOf(Number(s)) : clean(s);
 const defaultLists = () => ({models:[],categories:Object.fromEntries(GROUPS.map(k => [k,[]]))});
+const defaultQuarter = () => ({current:'2026-Q3',previous:'',auditActive:false,startedAt:'',startedBy:'',
+  confirmedOnly:true,autoAdvance:true});
+const AUDIT_NAMES = {pending:'미확인',unchanged:'통과',modified:'수정',new:'신규',empty:'비움'};
+const validQuarter = s => typeof s==='string' && /^\d{4}-Q[1-4]$/.test(s);
+const quarterName = label => label.slice(-1)+'분기';
+function nextQuarter(label) {
+  const [year,q]=label.split('-Q').map(Number);
+  return String(year+(q===4?1:0)).padStart(4,'0')+'-Q'+(q%4+1);
+}
 function emptyState() {
-  return {version:2,boxes:[],historyLog:[],zones:[...DEFAULT_ZONES],customLists:defaultLists(),recent:[],
+  return {version:2,quarter:defaultQuarter(),quarterArchives:[],boxes:[],historyLog:[],zones:[...DEFAULT_ZONES],customLists:defaultLists(),recent:[],
     activeId:'',undo:null,deletedBoxes:[],revision:0,pending:[],nextNumber:1,order:0};
 }
 function stored(key, fallback) {
@@ -926,7 +1044,7 @@ function makeBox(code,zone,extra={}) {
   const t = iso();
   check(clean(code) && clean(zone),'박스 코드와 구역을 입력하세요.');
   return {id:uid(),code:clean(code),zone:clean(zone),location:'',note:'',legacyCode:'',
-    createdAt:t,updatedAt:t,updatedBy:prefs.actor,items:[],...extra};
+    createdAt:t,updatedAt:t,updatedBy:prefs.actor,items:[],audit:null,...extra};
 }
 function makeItem(data,t=iso()) {
   const category = clean(data.category), model = clean(data.model);
@@ -990,9 +1108,7 @@ function load() {
     for (const key of [KEY,BACKUP]) {
       const s = stored(key,null);
       if (Array.isArray(s?.boxes) && Array.isArray(s.historyLog) && Array.isArray(s.zones) && s.zones.length) {
-        db = {...emptyState(),...s};
-        // 첫 v2 버전의 저장 데이터에는 주차가 없다.
-        for (const box of db.boxes) for (const item of box.items) item.week=weekOf(item.week);
+        db = validateData({...emptyState(),...s});
         if (s.zones.length===2 && s.zones[0]==='8층' && s.zones[1]==='지하')
           db.zones=[...DEFAULT_ZONES,'지하'];
         if (key === BACKUP) {
@@ -1024,13 +1140,19 @@ function getUndo() {
   return i && i.updatedAt === u.time && i.quantity === u.after ? {u,b,i} : null;
 }
 function transact(work) {
-  const previous = structuredClone(db), ids = new Set(), logs = [];
+  const previous = structuredClone(db), archives=db.quarterArchives, ids = new Set(), logs = [];
   const t = iso();
   const log = (act,b,n,note) => logs.unshift(historyRow(act,b.code,n,note,t));
-  const touch = (b,i) => {
+  const touch = (b,i,edit=true) => {
     ids.add(b.id);
     b.updatedAt=t; b.updatedBy=prefs.actor;
     if (i) Object.assign(i,{updatedAt:t,updatedBy:prefs.actor,lastSavedOrder:++db.order});
+    if (edit && db.quarter.auditActive && b.audit?.status!=='pending') {
+      const status=!b.audit || b.audit.status==='new'?'new':
+        !b.items.length && b.audit.baselineQty>0?'empty':auditDiff(b).changed?'modified':'unchanged';
+      if (!b.audit) b.audit=auditBaseline();
+      verifyAudit(b,status,t);
+    }
   };
   const addBox = b => {
     check(!boxByCode(b.code) && !boxById(b.id),'이미 사용 중인 박스 코드입니다.');
@@ -1055,8 +1177,11 @@ function transact(work) {
     if (!getUndo()) db.undo=null;
     db.historyLog.unshift(...logs);
     const zones = JSON.stringify(previous.zones)!==JSON.stringify(db.zones);
-    if (ids.size || logs.length || zones)
-      db.pending.push({id:uid(),ids:[...ids],logs:logs.map(h=>h.id),zones});
+    // Scope and auto-advance are personal choices within the same audit.
+    const quarter=archives!==db.quarterArchives ||
+      ['current','previous','auditActive','startedAt','startedBy'].some(k=>previous.quarter[k]!==db.quarter[k]);
+    if (ids.size || logs.length || zones || quarter)
+      db.pending.push({id:uid(),ids:[...ids],logs:logs.map(h=>h.id),zones,quarter});
     persist();
   } catch (e) { db=previous; throw e; }
   schedulePush();
@@ -1084,6 +1209,103 @@ function updateBox(id,changes) {
   });
 }
 const itemKey = i => JSON.stringify([norm(canonicalModel(i.model)),i.group,i.year,i.week,i.grade,norm(i.category),i.note]);
+const signed = n => n>0?'+'+n:String(n);
+const isConfirmedBox = b => !db.quarter.auditActive || b.audit?.status!=='pending';
+const activeScopeBoxes = () => db.quarter.auditActive && db.quarter.confirmedOnly ? db.boxes.filter(isConfirmedBox) : db.boxes;
+const scopeLabel = () => db.quarter.confirmedOnly?quarterName(db.quarter.current)+' 확정 기준':'미확인 포함 전체 기준';
+function auditBaseline(box) {
+  return {status:'pending',baselineQty:box?total(box):0,baselineZone:box?.zone||'',baselineLocation:box?.location||'',
+    baselineItems:structuredClone(box?.items||[]),verifiedAt:'',verifiedBy:''};
+}
+function auditDiff(box) {
+  const a=box.audit,currentQty=total(box),baselineQty=a?.baselineQty??currentQty;
+  // IDs, timestamps and the order of entry are not part of a physical count.
+  const canonical=items=>JSON.stringify(items.map(i=>itemKey({...i,year:yearOf(i.year),week:weekOf(i.week),
+    grade:norm(i.grade),note:clean(i.note)})+':'+i.quantity).sort());
+  const changed=!!a && (baselineQty!==currentQty || box.zone!==a.baselineZone || box.location!==a.baselineLocation ||
+    canonical(box.items)!==canonical(a.baselineItems));
+  return {baselineQty,currentQty,delta:currentQty-baselineQty,changed};
+}
+function verifyAudit(b,status,t) {
+  Object.assign(b.audit,{status,verifiedAt:status==='pending'?'':t,verifiedBy:status==='pending'?'':prefs.actor});
+}
+function auditCounts() {
+  const counts={pending:0,unchanged:0,modified:0,new:0,empty:0};
+  for (const b of db.boxes) counts[b.audit.status]++;
+  return {...counts,confirmed:db.boxes.length-counts.pending};
+}
+function nextPending(from=active()) {
+  const pending=db.boxes.filter(b=>!isConfirmedBox(b) && b!==from).sort(byCode);
+  const sameZone=pending.filter(b=>b.zone===from?.zone);
+  const list=sameZone.length?sameZone:pending;
+  return list.find(b=>byCode(b,from)>0) || list[0] || (from && !isConfirmedBox(from)?from:null);
+}
+function startQuarter(target,autoAdvance=true) {
+  const q=db.quarter;
+  check(!q.auditActive && db.boxes.length,'이식할 박스를 확인하세요.');
+  check(validQuarter(target) && target!==q.current,'새 분기를 2026-Q4 형식으로 입력하세요.');
+  transact(tx=>{
+    const counts=stats(db.boxes);
+    const archive={label:q.current,archivedAt:tx.t,archivedBy:prefs.actor,counts,boxes:structuredClone(db.boxes)};
+    db.quarterArchives=[archive,...db.quarterArchives.slice(0,7)];
+    db.quarter={current:target,previous:q.current,auditActive:true,startedAt:tx.t,startedBy:prefs.actor,confirmedOnly:true,autoAdvance};
+    for (const b of db.boxes) {
+      b.audit=auditBaseline(b);
+      tx.touch(b,null,false);
+    }
+    db.activeId=[...db.boxes].sort(byCode)[0].id;
+    db.undo=null;
+    tx.log('분기이식',{code:target},0,`${q.current} → ${target} · ${counts.boxes}박스 · ${counts.panels}개`);
+  });
+}
+function applyAudit(tx,b,empty=false) {
+  check(db.quarter.auditActive && b?.audit?.status==='pending','미확인 박스를 선택하세요.');
+  if (empty) b.items=[];
+  const {baselineQty,currentQty,delta,changed}=auditDiff(b);
+  const status=empty?'empty':changed?'modified':'unchanged';
+  verifyAudit(b,status,tx.t);
+  tx.touch(b,null,false);
+  const prev=quarterName(db.quarter.previous),now=quarterName(db.quarter.current);
+  tx.log(status==='unchanged'?'실사통과':'실사수정',b,delta,
+    `${now} ${AUDIT_NAMES[status]} · ${prev} ${baselineQty}→${currentQty} (${signed(delta)})`);
+}
+function confirmAudit(id,empty=false) {
+  const b=boxById(id);
+  transact(tx=>{
+    applyAudit(tx,b,empty);
+    db.activeId=(db.quarter.autoAdvance && nextPending(b) || b).id;
+  });
+  selectBox(active());
+}
+function reviseAudit(id,restore=false) {
+  const b=boxById(id),a=b?.audit;
+  check(db.quarter.auditActive && a && a.status!=='new','이식한 박스를 선택하세요.');
+  transact(tx=>{
+    const before=total(b);
+    if (restore) {
+      b.zone=a.baselineZone; b.location=a.baselineLocation;
+      b.items=structuredClone(a.baselineItems);
+      if (!db.zones.includes(b.zone)) db.zones.push(b.zone);
+      if (db.undo?.box===id) db.undo=null;
+    } else verifyAudit(b,'pending',tx.t);
+    tx.touch(b);
+    tx.log('실사수정',b,total(b)-before,restore?db.quarter.previous+' 원본 복원':'미확인으로 되돌리기');
+  });
+  refresh();
+}
+function finishQuarter(passPending=false) {
+  check(db.quarter.auditActive,'진행 중인 실사가 없습니다.');
+  transact(tx=>{
+    const pending=db.boxes.filter(b=>!isConfirmedBox(b));
+    if (passPending) for (const b of pending) {
+      check(!auditDiff(b).changed,'수정한 미확인 박스는 개별 적용하세요.');
+      applyAudit(tx,b);
+    }
+    const counts=auditCounts();
+    tx.log('실사마감',{code:db.quarter.current},0,`확인 ${counts.confirmed}박스 · 미확인 ${counts.pending}박스 · 전체 ${stats(db.boxes).panels}개`);
+    db.quarter.auditActive=false;
+  });
+}
 const describe = i => [i.model,groupName(i.group),productionDate(i),i.grade==='없음'?'':i.grade+'등급',i.category,i.note].filter(Boolean).join(' · ');
 function putItem(tx,b,data) {
   let i=b.items.find(x=>itemKey(x)===itemKey(data));
@@ -1226,17 +1448,23 @@ function modelTotals(boxes) {
   }
   return [...models.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}));
 }
-function exportXml() {
-  const boxes=[...db.boxes].sort(byCode);
+function exportXml(source=activeScopeBoxes(),history=db.historyLog) {
+  const boxes=[...source].sort(byCode);
+  const included=new Set(boxes.map(b=>b.code));
   const rows=[], list=[], models=[], log=[];
   for (const b of boxes) {
-    list.push([b.code,b.zone,b.location,b.note,b.legacyCode,modelCount(b),total(b),b.createdAt,b.updatedAt,b.updatedBy,b.id,b.legacyBoxNumber||'']);
+    const a=b.audit;
+    list.push([b.code,b.zone,b.location,b.note,b.legacyCode,modelCount(b),total(b),b.createdAt,b.updatedAt,b.updatedBy,b.id,b.legacyBoxNumber||'',
+      ...(a?[AUDIT_NAMES[a.status],a.baselineQty,total(b)-a.baselineQty,a.verifiedAt,a.verifiedBy]:['','','','',''])]);
     if (rows.length && b.items.length) rows.push(null);
     for (const i of b.items) rows.push([b.code,b.zone,b.location,i.model,groupName(i.group),i.year,i.week,i.grade,i.category,i.quantity,i.note,i.updatedAt,i.updatedBy,i.id,i.lastSavedOrder]);
   }
   for (const m of modelTotals(boxes)) for (const i of m.lines.values())
     models.push([m.name,groupName(i.group),i.year,i.week,i.grade,i.category,i.quantity,[...i.counts].map(([code,n])=>`${code} (${n})`).join(', ')]);
-  for (const h of db.historyLog) log.push([h.timestamp,h.actor,h.action,h.boxCode,h.delta,h.summary,h.id]);
+  for (const h of history) {
+    if (db.quarter.auditActive && db.quarter.confirmedOnly && !included.has(h.boxCode)) continue;
+    log.push([h.timestamp,h.actor,h.action,h.boxCode,h.delta,h.summary,h.id]);
+  }
   function sheet(name,headers,data,widths) {
     const cell=(v,col)=>`<Cell${name==='Sorting LCD' && col>=31 && v!==headers[col]?' ss:StyleID="Wrap"':''}><Data ss:Type="${typeof v==='number'?'Number':'String'}">${esc(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')}</Data></Cell>`;
     return `<Worksheet ss:Name="${name}"><Table>${widths.map(n=>`<Column ss:Width="${n}"/>`).join('')}
@@ -1248,7 +1476,7 @@ function exportXml() {
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
 <Styles><Style ss:ID="Head"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#087D7A" ss:Pattern="Solid"/></Style>
 <Style ss:ID="Wrap"><Alignment ss:Vertical="Center" ss:WrapText="1"/></Style></Styles>
-${sheet('박스 현황',['박스 코드','구역','파레트 / 세부 위치','박스 메모','이전 번호','모델 수','총 수량','생성 시각','수정 시각','작업자','박스 ID','이전 박스 번호'],list,[95,68,130,155,90,60,65,158,158,95,220,95])}
+${sheet('박스 현황',['박스 코드','구역','파레트 / 세부 위치','박스 메모','이전 번호','모델 수','총 수량','생성 시각','수정 시각','작업자','박스 ID','이전 박스 번호','실사상태','이전분기수량','증감','확인일시','확인자'],list,[95,68,130,155,90,60,65,158,158,95,220,95,75,90,55,158,95])}
 ${sheet('박스별 재고 상세',['박스 코드','구역','파레트 / 세부 위치','모델','구분','연도','주차','등급','상세 분류','수량','비고','수정 시각','작업자','항목 ID','저장 순서'],rows,[95,68,130,130,72,50,50,50,122,56,145,158,95,220,72])}
 ${sheet('모델별 합계',['모델','구분','연도','주차','등급','상세 분류','수량','박스 목록'],models,[130,75,50,50,50,130,56,380])}
 ${sheet('Sorting LCD',SORTING_COLUMNS,sortingRows(boxes).map(sortingValues),
@@ -1256,9 +1484,15 @@ ${sheet('Sorting LCD',SORTING_COLUMNS,sortingRows(boxes).map(sortingValues),
 ${sheet('변경 이력',['시각','작업자','작업','박스 코드','증감','내용','기록 ID'],log,[158,90,80,100,55,420,220])}
 </Workbook>`;
 }
-function backupData() {
-  const {version,boxes,historyLog,zones,customLists,recent,activeId,nextNumber,order}=db;
-  return {version,boxes,historyLog,zones,customLists,recent,activeId,nextNumber,order};
+function buildInventoryExcelXml(archive) {
+  const boxes=archive?archive.boxes:activeScopeBoxes();
+  return {xml:exportXml(boxes,archive?[]:db.historyLog),total:stats(boxes).panels};
+}
+function backupData(archive) {
+  if (archive) return {...archive,version:2,quarter:{...defaultQuarter(),current:archive.label},
+    quarterArchives:[],zones:unique(archive.boxes.map(b=>b.zone)),historyLog:[]};
+  const {version,boxes,historyLog,zones,customLists,recent,activeId,nextNumber,order,quarter,quarterArchives}=db;
+  return {version,boxes,historyLog,zones,customLists,recent,activeId,nextNumber,order,quarter,quarterArchives};
 }
 function parseWorkbook(text) {
   check(!/<!DOCTYPE/i.test(text),'지원하지 않는 엑셀 형식입니다.');
@@ -1320,10 +1554,10 @@ function parseWorkbook(text) {
   if (declared!==undefined) check(declared===stats(values).panels,'엑셀 합계와 상세 수량이 다릅니다.');
   return {legacy,boxes:values,historyLog,zones:unique(values.map(b=>b.zone))};
 }
-function validateData(data) {
-  check(Array.isArray(data?.boxes) && Array.isArray(data?.historyLog) && Array.isArray(data?.zones),'재고 파일 형식을 확인하세요.');
+function validateBoxes(boxes,auditing=false) {
+  check(Array.isArray(boxes),'박스 목록을 확인하세요.');
   const ids=new Set(),codes=new Set();
-  for (const b of data.boxes) {
+  for (const b of boxes) {
     check(typeof b.id==='string' && b.id && !ids.has(b.id) && typeof b.code==='string' && clean(b.code) && !codes.has(norm(b.code)),
       '박스 코드 또는 ID가 없거나 중복되었습니다.');
     ids.add(b.id); codes.add(norm(b.code));
@@ -1332,6 +1566,39 @@ function validateData(data) {
     b.legacyCode=clean(b.legacyCode);
     b.items=b.items.map(i=>makeItem(i));
     check(new Set(b.items.map(i=>i.id)).size===b.items.length,'항목 ID가 중복되었습니다.');
+    delete b.quarterArchives;
+    if (b.audit==null || b.audit.status==='confirmed') b.audit=null;
+    const a=b.audit;
+    if (!a && !auditing) continue;
+    check(a && Object.hasOwn(AUDIT_NAMES,a.status) && Array.isArray(a.baselineItems) &&
+      typeof a.baselineZone==='string' && typeof a.baselineLocation==='string' &&
+      typeof a.verifiedBy==='string' && typeof a.verifiedAt==='string','실사 정보를 확인하세요.');
+    a.baselineItems=a.baselineItems.map(i=>makeItem(i));
+    check(new Set(a.baselineItems.map(i=>i.id)).size===a.baselineItems.length &&
+      Number.isSafeInteger(a.baselineQty) && a.baselineQty===total({items:a.baselineItems}) &&
+      (a.status==='new'?a.baselineQty===0 && !a.baselineZone && !a.baselineLocation:clean(a.baselineZone)) &&
+      (a.status==='pending'?!a.verifiedAt && !a.verifiedBy:Number.isFinite(Date.parse(a.verifiedAt)) && clean(a.verifiedBy)),
+      '이전 분기 수량과 확인 정보를 확인하세요.');
+    if (auditing) check((a.status!=='empty' || !b.items.length) && (a.status!=='unchanged' || !auditDiff(b).changed),
+      '실사 상태와 박스 내용이 다릅니다.');
+  }
+}
+function validateData(data) {
+  check(Array.isArray(data?.boxes) && Array.isArray(data?.historyLog) && Array.isArray(data?.zones),'재고 파일 형식을 확인하세요.');
+  const q=data.quarter={...defaultQuarter(),...data.quarter};
+  check(validQuarter(q.current) && (q.previous==='' || validQuarter(q.previous)) &&
+    [q.auditActive,q.confirmedOnly,q.autoAdvance].every(v=>typeof v==='boolean') &&
+    typeof q.startedAt==='string' && typeof q.startedBy==='string' &&
+    (!q.auditActive || (q.previous && q.previous!==q.current && Number.isFinite(Date.parse(q.startedAt)) && clean(q.startedBy))),'분기 설정을 확인하세요.');
+  validateBoxes(data.boxes,q.auditActive);
+  data.quarterArchives??=[];
+  check(Array.isArray(data.quarterArchives) && data.quarterArchives.length<=8,'분기 보관함을 확인하세요.');
+  for (const entry of data.quarterArchives) {
+    check(validQuarter(entry.label) && Number.isFinite(Date.parse(entry.archivedAt)) && clean(entry.archivedBy),'보관 분기를 확인하세요.');
+    validateBoxes(entry.boxes);
+    const counts=stats(entry.boxes);
+    check(Object.keys(counts).every(k=>entry.counts?.[k]===counts[k]),'보관 분기 수량을 확인하세요.');
+    delete entry.quarterArchives;
   }
   for (const h of data.historyLog) check(h.id && Number.isFinite(Date.parse(h.timestamp)) &&
     ACTIONS.includes(h.action) && Number.isSafeInteger(h.delta),'변경 이력을 확인하세요.');
@@ -1351,6 +1618,8 @@ function parseImport(text,name) {
 function importData(input,{replace=false,zone=input.zone,prefix=false}={}) {
   const data=structuredClone(input.data);
   const {legacy,json}=input;
+  const restore=json && (replace || !db.boxes.length && !db.quarterArchives.length);
+  check(!replace || !db.quarter.auditActive || restore,'실사 중에는 박스를 추가하거나 JSON 백업으로 복원하세요.');
   if (legacy) {
     let n=replace?1:db.nextNumber;
     data.zones=[zone];
@@ -1365,6 +1634,10 @@ function importData(input,{replace=false,zone=input.zone,prefix=false}={}) {
   }
   return transact(tx=>{
     const prior=new Map(db.boxes.map(b=>[b.id,b]));
+    if (restore) {
+      db.quarter=data.quarter;
+      db.quarterArchives=data.quarterArchives;
+    }
     if (replace) {
       const ids=new Set(data.boxes.map(b=>b.id));
       for (const b of [...db.boxes]) if (!ids.has(b.id)) tx.removeBox(b);
@@ -1392,7 +1665,8 @@ function importData(input,{replace=false,zone=input.zone,prefix=false}={}) {
       db.nextNumber=Math.max(db.nextNumber,boxNumber(b.code)+1);
       for (const i of b.items) db.order=Math.max(db.order,i.lastSavedOrder);
       const stamp=[b.updatedAt,b.updatedBy];
-      tx.touch(b);
+      if (!restore) b.audit=null;
+      tx.touch(b,null,!restore || !!zone);
       if (!legacy && !prev && !zone) [b.updatedAt,b.updatedBy]=stamp;
       tx.log(json?'수정':'엑셀가져오기',b,total(b)-(prev?total(prev):0),
         [json?'JSON 복원':input.name,b.legacyCode,unique(b.items.map(i=>i.model)).join(', ')].filter(Boolean).join(' · '));
@@ -1603,6 +1877,60 @@ const quickYears=['없음','26','25','24','23','22','21','20'];
 const moreYears=['19','18','17','16','15','14','13','12','11','27'];
 const groupFor=v=>inferGroup(v) || GROUPS.find(g=>categories(g).includes(v)) || '기타';
 const choice=(act,v,label,selected,cls='')=>btn(act,label,v,cls+(selected?' selected':''),`aria-pressed="${selected}"`);
+const compactWorkbench=matchMedia('(max-width:1079px)');
+function positionAuditStrip() {
+  $(compactWorkbench.matches?'strip':'previewTitle').after($('auditStrip'));
+}
+positionAuditStrip();
+compactWorkbench.addEventListener('change',positionAuditStrip);
+const auditCounters=c=>`<div class="auditCounters wrap">${Object.entries(AUDIT_NAMES).map(([key,name])=>
+  `<span>${name} <b>${c[key]}</b></span>`).join('')}</div>`;
+function auditBadge(b) {
+  const status=b.audit.status;
+  return `<span class="tag auditBadge ${status}">${AUDIT_NAMES[status]}${status==='modified'?' '+signed(auditDiff(b).delta):''}</span>`;
+}
+function drawAudit() {
+  const q=db.quarter,b=active(),banner=$('auditBanner'),strip=$('auditStrip');
+  $('quarterButton').textContent=q.current+(q.auditActive?' 실사':'');
+  $('quarterButton').classList.toggle('running',q.auditActive);
+  document.querySelector('header [data-act=excel]').title=q.auditActive?scopeLabel():'Excel 내보내기';
+  banner.hidden=!q.auditActive;
+  strip.hidden=!q.auditActive || !b;
+  if (!q.auditActive) {
+    banner.innerHTML=strip.innerHTML='';
+    auditFilter='';
+    return;
+  }
+  const c=auditCounts(),n=db.boxes.length,percent=n?Math.round(c.confirmed/n*100):0;
+  const current=quarterName(q.current),prev=quarterName(q.previous);
+  const next=btn('nextPending','다음 미확인 →','','small soft',c.pending?'':'disabled');
+  banner.innerHTML=`<div class="progressHead row"><b class="tag teal">${q.current} 실사</b>
+      <strong>${c.confirmed} / ${n}박스 확인 (${percent}%)</strong></div>
+    <progress max="${n||1}" value="${c.confirmed}" aria-label="실사 진행률"></progress>
+    ${auditCounters(c)}${next}
+    <div class="scopeControl row" role="group" aria-label="집계 및 Excel 내보내기 범위">
+      ${choice('scope','confirmed',current+' 확정만',q.confirmedOnly)}
+      ${choice('scope','all','미확인 포함',!q.confirmedOnly)}</div>
+    ${btn('manageQuarter','분기 관리','','small')}`;
+  if (!b) return;
+  const a=b.audit,{baselineQty,currentQty,delta,changed}=auditDiff(b);
+  const diff=`${prev} ${baselineQty}개 → ${currentQty}개 (${signed(delta)})`;
+  const restore=changed && a.status!=='new'?btn('restoreAudit',prev+' 복원',b.id,'small','title="이전 분기 원본 복원" aria-label="이전 분기 원본 복원"'):'';
+  if (a.status==='pending') {
+    strip.className=changed?'modified':'pending';
+    const summary=changed?'이전 분기 대비 수정됨 · '+diff:`${prev} 이식 · 미확인 (${prev} ${baselineQty}개)`;
+    const call=changed?`수정 내용으로 ${current} 적용`:`변동 없음 · ${current} 적용`;
+    strip.innerHTML=`<strong>${summary}</strong><div class="auditActions wrap">
+      ${btn('confirmAudit',icon('check')+call,b.id,'primary')}
+      ${restore}${btn('emptyAudit','비움',b.id,'small','aria-label="박스 없음 (비움)" title="박스 없음 (비움)"')}</div>`;
+  } else {
+    strip.className='verified';
+    const state=a.status==='unchanged'?'변동 없음':AUDIT_NAMES[a.status]+' ('+signed(delta)+')';
+    strip.innerHTML=`<strong>✓ ${current} 적용됨 · ${state} (${esc(a.verifiedBy)})</strong>
+      <div class="auditActions wrap">${a.status==='new'?'':btn('resetAudit','미확인',b.id,'small','aria-label="미확인으로 되돌리기" title="미확인으로 되돌리기"')}
+      ${restore}${next}</div>`;
+  }
+}
 function drawStrip() {
   const b=active(), zone=b?.zone || draftZone || db.zones[0], models=b?modelCount(b):0;
   $('code').innerHTML=`<span>${esc(shownCode())}</span>`+icon('down');
@@ -1775,7 +2103,7 @@ function voice() {
 
 
 // Current box and inventory views
-let tab=0,search='',zoneFilter='',mixedOnly=false,sortBy='박스 번호순',historyFilter='';
+let tab=0,search='',zoneFilter='',mixedOnly=false,sortBy='박스 번호순',historyFilter='',auditFilter='';
 // View state stays out of the v2 record. Explicit choices override the default until a filter changes.
 const expansion=new Map();
 let previewId='',previewExpanded=false;
@@ -1824,26 +2152,29 @@ function timeSince(t) {
   return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전';
 }
 function drawMetrics() {
-  const s=stats(db.boxes), recent=db.boxes.reduce((a,b)=>!a || a.updatedAt<=b.updatedAt?b:a,null);
+  const boxes=activeScopeBoxes(),s=stats(boxes),recent=boxes.reduce((a,b)=>!a || a.updatedAt<=b.updatedAt?b:a,null);
+  const confirmed=db.quarter.auditActive && db.quarter.confirmedOnly;
   const counts=new Map();
-  for (const b of db.boxes) counts.set(b.zone,(counts.get(b.zone)||0)+total(b));
+  for (const b of boxes) counts.set(b.zone,(counts.get(b.zone)||0)+total(b));
   const zones=[...counts].filter(([,n])=>n).sort((a,b)=>b[1]-a[1]);
   const zonePills=zones.slice(0,2).map(([z,n])=>
     `<span class="tag" title="${esc(z)} ${n}"><span>${esc(z)}</span> <b>${n}</b></span>`).join('');
   const rest=zones.slice(2).map(([z,n])=>z+' '+n).join(' · ');
   const row=(iconName,title,main,extra='')=>`<div class="metric panel row">
     <div class="symbol">${icon(iconName)}</div><div><small>${title}</small><div class="metricValue row">${main}${extra?`<span class="sub">${esc(extra)}</span>`:''}</div></div></div>`;
-  $('metrics').innerHTML=row('box','전체 박스',`<strong>${s.boxes}</strong>박스`,'혼합 '+s.mixed)+
-    row('panels','전체 패널',`<strong>${s.panels}</strong>개`)+
-    row('pin','보관 구역',zonePills+(rest?`<span class="extraZones" tabindex="0" title="${esc(rest)}" aria-label="${esc(rest)}">+${zones.length-2}구역</span>`:'')||db.zones.length+'개 구역')+
+  $('metrics').innerHTML=row('box',confirmed?'확정 박스':'전체 박스',`<strong>${s.boxes}</strong>${confirmed?' / '+db.boxes.length:''}박스`,
+    confirmed?'미확인 '+(db.boxes.length-s.boxes):'혼합 '+s.mixed)+
+    row('panels',confirmed?'확정 패널':'전체 패널',`<strong>${s.panels}</strong>개`)+
+    row('pin','보관 구역',zonePills+(rest?`<span class="extraZones" tabindex="0" title="${esc(rest)}" aria-label="${esc(rest)}">+${zones.length-2}구역</span>`:'')||(confirmed?counts.size:db.zones.length)+'개 구역')+
     row('clock','최근 수정',`<b title="${esc(recent?.code)}">${esc(recent?.code||'—')}</b>`,recent?timeSince(recent.updatedAt):'');
 }
 function zoneButtons() {
+  const boxes=tab===0?db.boxes:activeScopeBoxes();
   const counts=new Map(db.zones.map(z=>[z,0]));
-  for (const b of db.boxes) counts.set(b.zone,(counts.get(b.zone)||0)+1);
+  for (const b of boxes) counts.set(b.zone,(counts.get(b.zone)||0)+1);
   const zones=[...db.zones].sort((a,b)=>Number(!!counts.get(b))-Number(!!counts.get(a)));
   return `<div class="seg wrap" id="zoneFilter" role="group" aria-label="구역 필터">${['',...zones].map(z=>
-    choice('filterZone',z,`${esc(z||'전체')} <b>${z?counts.get(z):db.boxes.length}</b>`,z===zoneFilter)).join('')}</div>`;
+    choice('filterZone',z,`${esc(z||'전체')} <b>${z?counts.get(z):boxes.length}</b>`,z===zoneFilter)).join('')}</div>`;
 }
 function drawFilters() {
   $('tabs').innerHTML=['박스별 관리','모델별 합계','분류별 합계','변경 이력'].map((label,i)=>
@@ -1855,14 +2186,23 @@ function drawFilters() {
     <select id="sort" aria-label="박스 정렬">${options(['박스 번호순','최근 수정순','수량 많은순'],sortBy)}</select>
     ${btn('toggleAll','','','','id="toggleAll"')}
     ${btn('batch',icon('print')+'라벨 일괄 인쇄','','','id="batch"')}`;
-  const acts=`<div class="seg wrap">${['','입고','출고','이동','수정','삭제'].map(a=>choice('filterAction',a,a||'전체',historyFilter===a)).join('')}</div>`;
+  const acts=`<div class="seg wrap">${['','입고','출고','이동','수정','삭제',...(db.quarter.previous?['실사']:[])].map(a=>choice('filterAction',a,a||'전체',historyFilter===a)).join('')}</div>`;
+  const statusFilters=db.quarter.auditActive && tab===0?`<div class="seg wrap" id="auditFilter" role="group" aria-label="실사 상태">
+    ${Object.entries({'':'전체',pending:'미확인만',confirmed:'확인 완료',changed:'변동 있음'}).map(([key,label])=>
+      choice('filterAudit',key,label,key===auditFilter)).join('')}</div>`:'';
+  const scope=db.quarter.auditActive && (tab===1 || tab===2)?`<span class="tag teal scopeBadge">${scopeLabel()}</span>`:'';
   $('filters').innerHTML=(tab===2?'':`<div class="filterRow row">${input}${tab===0?tools:tab===3?acts:''}</div>`) +
-    (tab===3?'':zoneButtons());
+    (tab===3?'':`<div class="wrap filterGroups">${scope}${zoneButtons()}${statusFilters}</div>`);
+}
+function matchesAudit(b) {
+  if (!db.quarter.auditActive || !auditFilter) return true;
+  if (auditFilter==='changed') return ['new','empty'].includes(b.audit.status) || auditDiff(b).changed;
+  return isConfirmedBox(b)===(auditFilter==='confirmed');
 }
 function visibleBoxes() {
   const q=matchKey(search);
-  return db.boxes.filter(b=>(!zoneFilter || b.zone===zoneFilter) &&
-    (tab!==0 || ((!mixedOnly || modelCount(b)>1) &&
+  return (tab===0?db.boxes:activeScopeBoxes()).filter(b=>(!zoneFilter || b.zone===zoneFilter) &&
+    (tab!==0 || (matchesAudit(b) && (!mixedOnly || modelCount(b)>1) &&
       (!q || [b.code,b.zone,b.location,b.legacyCode,b.legacyBoxNumber,b.note,...b.items.map(describe)].some(s=>matchKey(s).includes(q))))))
     .sort((a,b)=>(sortBy==='최근 수정순'?b.updatedAt.localeCompare(a.updatedAt):sortBy==='수량 많은순'?total(b)-total(a):0)||byCode(a,b));
 }
@@ -1871,6 +2211,8 @@ function cardItems(b) {
 }
 function boxCard(b,index,boxes) {
   const current=b.id===active()?.id;
+  const auditing=db.quarter.auditActive,pending=!isConfirmedBox(b);
+  const pass=pending && !auditDiff(b).changed;
   const open=expansion.get(b.id) ?? (boxes.length<=12 || index<3 || current);
   const tags=[b.zone,b.location,b.legacyCode?'구 '+b.legacyCode:''].filter(Boolean)
     .map((s,i)=>`<span class="tag${i===0?' teal':''}" title="${esc(s)}">${esc(s)}</span>`).join('');
@@ -1878,14 +2220,16 @@ function boxCard(b,index,boxes) {
   const summary=models?esc(b.items[0].model)+(models>1?` 외 ${models-1}종`:''):'빈 박스';
   return `<details class="boxCard${current?' active':''}" data-card="${esc(b.id)}" ${open?'open':''}>
     <summary><span class="chev inline">${icon('right')}</span><strong title="${esc(b.code)}">${esc(b.code)}</strong>
-      <span class="boxTags row">${tags}${countLabel(b)}</span>
+      ${auditing?auditBadge(b):''}<span class="boxTags row">${tags}${countLabel(b)}</span>
       <span class="memo muted" title="${esc(b.note)}"><span class="collapsedText">${summary}</span>${b.note?`<span>${esc(b.note)}</span>`:''}</span>
       <span class="count">총 ${total(b)}개</span>
       <span class="row cardTools">
+        ${pass?btn('quickPass',icon('check')+'통과',b.id,'small primary'):''}
         ${btn('select',icon('enter')+'입력',b.id,'small soft')}
         ${btn('info',icon('edit')+'수정',b.id,'small','title="박스 정보 수정"')}
         ${btn('print',icon('qr')+'QR',b.id,'small','title="QR 인쇄"')}
-        ${btn('deleteBox',icon('trash')+'삭제',b.id,'small ghost red')}
+        ${!auditing || b.audit.status==='new'?btn('deleteBox',icon('trash')+'삭제',b.id,'small ghost red'):
+          pending?btn('emptyAudit','비움',b.id,'small ghost','title="박스 없음 (비움)"'):''}
       </span>
     </summary>
     <div class="cardBody">${open?cardItems(b):''}</div></details>`;
@@ -1951,7 +2295,7 @@ function renderGroups(boxes) {
   }).join('');
 }
 function renderHistory() {
-  const actions={이동:['구역이동','박스간이동'],입고:['입고','엑셀가져오기'],수정:['수정','박스생성']};
+  const actions={이동:['구역이동','박스간이동'],입고:['입고','엑셀가져오기'],수정:['수정','박스생성'],실사:['분기이식','실사통과','실사수정','실사마감']};
   const format=new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   return db.historyLog.filter(h=>(!historyFilter || (actions[historyFilter]||[historyFilter]).includes(h.action)) &&
     [h.actor,h.boxCode,h.summary].some(s=>matchKey(s).includes(matchKey(search))))
@@ -1964,16 +2308,17 @@ function drawResults() {
   const boxes=visibleBoxes();
   $('results').className=tab===2?'groups':'';
   $('results').innerHTML=[()=>boxes.map(boxCard).join(''),()=>renderModels(boxes),()=>renderGroups(boxes),renderHistory][tab]() ||
-    empty(search||mixedOnly||zoneFilter||historyFilter?'일치하는 항목이 없습니다.':tab===3?'변경 이력이 없습니다.':'등록된 재고가 없습니다.');
+    empty(search||mixedOnly||zoneFilter||historyFilter||auditFilter?'일치하는 항목이 없습니다.':tab===3?'변경 이력이 없습니다.':
+      db.quarter.auditActive && db.quarter.confirmedOnly && tab!==0?'확정된 재고가 없습니다.':'등록된 재고가 없습니다.');
   drawToggleAll();
 }
 function refresh(picker=false) {
-  drawStrip(); drawPreview(); drawMetrics(); drawFilters(); drawResults(); drawStatus();
+  drawStrip(); drawPreview(); drawAudit(); drawMetrics(); drawFilters(); drawResults(); drawStatus();
   if (picker) drawPicker();
 }
 function changeTab(n) {
   expansion.clear();
-  tab=n; search=''; zoneFilter=''; mixedOnly=false; historyFilter='';
+  tab=n; search=''; zoneFilter=''; mixedOnly=false; historyFilter=''; auditFilter='';
   drawFilters(); drawResults();
 }
 function selectBox(b,focusCard=false) {
@@ -2041,6 +2386,86 @@ function show(title,body,save,submit,cls='',wide=false) {
 }
 function confirmDelete(title,body,action) {
   show(title,`<p>${esc(body)}</p>`,'삭제',action,'danger');
+}
+function quarterModal() {
+  const q=db.quarter,target=nextQuarter(q.current);
+  const auto=`<label class="toggle"><input id="autoAdvance" type="checkbox" ${q.autoAdvance?'checked':''}>확인 후 다음 미확인 박스로 자동 이동</label>`;
+  const counts=stats(db.boxes);
+  let work;
+  if (q.auditActive) {
+    const c=auditCounts(),verified=stats(db.boxes.filter(isConfirmedBox)).panels;
+    const baseline=db.quarterArchives[0]?.counts.panels ?? db.boxes.reduce((n,b)=>n+b.audit.baselineQty,0);
+    work=`<h3>진행 중인 실사 관리</h3>
+      <div class="quarterSummary stack"><strong>${q.current} · ${c.confirmed} / ${counts.boxes}박스 확인</strong>
+        ${auditCounters(c)}
+        <span>${q.previous} 전체 ${baseline}개 → ${q.current} 확정 ${verified}개 <b>(${signed(verified-baseline)})</b></span></div>
+      ${auto}${btn('finishQuarter','실사 마감(확정 완료)','','primary')}`;
+  } else {
+    work=`<h3>새 분기 이식 · 실사 시작</h3>
+      <div class="quarterSummary bar"><strong>${q.current}</strong><span>${counts.boxes}박스 · ${counts.panels}개</span></div>
+      ${field('targetQuarter','새 분기',target,'maxlength="7" autocomplete="off"')}
+      ${auto}${btn('startQuarter',target+'로 이식 시작','','primary',counts.boxes?'':'disabled')}`;
+  }
+  const archives=db.quarterArchives.map((entry,i)=>`<article class="archiveRow wrap">
+    <div><b>${entry.label} · ${entry.counts.boxes}박스 · ${entry.counts.panels}개</b>
+      <small>${new Date(entry.archivedAt).toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'})} · ${esc(entry.archivedBy)}</small></div>
+    <div class="row">${btn('archiveExcel','Excel 내보내기',i,'small soft')}${btn('archiveJson','JSON 백업',i,'small')}</div></article>`).join('');
+  show('분기 관리 · 이식',`<section class="quarterSection stack"><h3><label for="currentQuarter">현재 분기 설정</label></h3>
+    <div class="row"><input id="currentQuarter" value="${q.current}" maxlength="7" autocomplete="off">
+      ${btn('saveQuarter','저장','','soft')}</div></section>
+    <section class="quarterSection stack">${work}</section>
+    <section class="quarterSection stack"><h3>이전 분기 보관함</h3>${archives||'<small>보관된 분기가 없습니다.</small>'}</section>`);
+  if ($('targetQuarter')) $('targetQuarter').oninput=()=>{
+    dialog.querySelector('[data-act=startQuarter]').textContent=norm($('targetQuarter').value)+'로 이식 시작';
+  };
+  if (q.auditActive) $('autoAdvance').onchange=()=>{
+    try { transact(()=>db.quarter.autoAdvance=$('autoAdvance').checked); }
+    catch (err) { $('autoAdvance').checked=db.quarter.autoAdvance; report(err); }
+  };
+}
+function saveQuarter() {
+  const label=norm($('currentQuarter').value);
+  check(validQuarter(label),'분기를 2026-Q3 형식으로 입력하세요.');
+  check(!db.quarter.auditActive || db.quarter.previous!==label,'이전 분기와 다른 이름을 입력하세요.');
+  transact(()=>db.quarter.current=label);
+  refresh();quarterModal();
+}
+function checkQuarterDialog() {
+  check(norm($('currentQuarter').value)===db.quarter.current,'현재 분기를 먼저 저장하세요.');
+}
+function confirmStartQuarter() {
+  checkQuarterDialog();
+  const q=db.quarter,target=norm($('targetQuarter').value),auto=$('autoAdvance').checked,snapshot=lastRaw;
+  check(validQuarter(target) && target!==q.current,'다른 분기를 2026-Q4 형식으로 입력하세요.');
+  const oldest=db.quarterArchives.length===8?`<p>가장 오래된 ${db.quarterArchives.at(-1).label} 보관본은 삭제됩니다.</p>`:'';
+  show('새 분기 이식',`<p>${q.current} 원본을 보관하고 ${db.boxes.length}박스를 ${target} 미확인으로 이식할까요?</p>${oldest}`,
+    '이식 시작',()=>{
+      check(lastRaw===snapshot,'재고가 변경되었습니다. 다시 확인하세요.');
+      startQuarter(target,auto);
+      changeTab(0);resetEntry();selectBox(active());
+    });
+}
+function confirmFinishQuarter() {
+  checkQuarterDialog();
+  const pending=db.boxes.filter(b=>!isConfirmedBox(b)),snapshot=lastRaw;
+  const changed=pending.filter(b=>auditDiff(b).changed).length;
+  const warning=pending.length?`<div class="notice"><strong>미확인 ${pending.length}박스${changed?' · 수정 중 '+changed+'박스':''}</strong>
+    <p>마감하면 미확인 박스도 현재 수량 그대로 전체 재고에 포함됩니다. 개별 확인을 계속하려면 취소하세요.</p></div>
+    ${changed?'':'<label class="toggle"><input type="checkbox" id="passPending">미확인 박스도 변동 없음으로 일괄 통과</label>'}`:'';
+  show(db.quarter.current+' 실사 마감',`${warning}<p>전체 ${db.boxes.length}박스 · ${stats(db.boxes).panels}개로 마감할까요?</p>`,
+    pending.length?'미확인 그대로 마감':'실사 마감',()=>{
+      check(lastRaw===snapshot,'재고가 변경되었습니다. 다시 확인하세요.');
+      finishQuarter(!!$('passPending')?.checked);
+    });
+  if ($('passPending')) $('passPending').onchange=()=>$('submit').textContent=$('passPending').checked?'일괄 통과 후 마감':'미확인 그대로 마감';
+}
+function confirmEmptyBox(id) {
+  const box=boxById(id),snapshot=lastRaw;
+  check(box && !isConfirmedBox(box),'미확인 박스를 선택하세요.');
+  show('박스 없음 (비움)',`<p>${esc(box.code)}를 비움 처리하고 ${quarterName(db.quarter.current)} 적용할까요?</p>`,'비움 적용',()=>{
+    check(lastRaw===snapshot,'재고가 변경되었습니다. 다시 확인하세요.');
+    confirmAudit(id,true);
+  });
 }
 function workerModal() {
   show('작업자 변경',field('actor','작업자 이름',prefs.actor,'autofocus required maxlength="50"'),'저장',()=>{
@@ -2178,6 +2603,10 @@ function download(file,data,mime) {
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+function downloadExcel(archive) {
+  const label=archive?.label || db.quarter.current;
+  download(`패널_재고_${label}_${today()}.xls`,'\uFEFF'+buildInventoryExcelXml(archive).xml,'application/vnd.ms-excel');
+}
 function importModal() {
   let entries=[],readId=0;
   show('불러오기',`<label id="drop">${icon('upload')}엑셀 또는 JSON 파일 선택 (여러 개 가능) · 끌어놓기
@@ -2300,7 +2729,8 @@ function drawStatus() {
   const n=db.pending.length;
   const status=!prefs.syncUrl?'로컬 모드':conflict?'충돌 확인':n?'동기화 대기 '+n+'건':busy?'동기화 중':connected?'시트 연결됨':'연결 대기';
   $('syncButton').setAttribute('aria-label','동기화 · '+status);
-  $('syncButton').innerHTML=`<i class="dot ${prefs.syncUrl?(n||conflict?'waiting':connected?'online':''):''}"></i><span>${status}</span>`;
+  const statusLabel=status.replace(/^동기화 대기/,'<span class="syncPrefix">동기화 </span>대기');
+  $('syncButton').innerHTML=`<i class="dot ${prefs.syncUrl?(n||conflict?'waiting':connected?'online':''):''}"></i><span>${statusLabel}</span>`;
   if ($('syncState')) {
     $('syncState').textContent=syncMessage || status;
     $('resolvePanel').hidden=!conflict;
@@ -2335,7 +2765,7 @@ function configure(next) {
     if (next.syncUrl) transact(()=>{
       if (different) {
         db.revision=0;db.deletedBoxes=[];
-        db.pending=[{id:uid(),ids:db.boxes.map(b=>b.id),logs:db.historyLog.map(h=>h.id),zones:false}];
+        db.pending=[{id:uid(),ids:db.boxes.map(b=>b.id),logs:db.historyLog.map(h=>h.id),zones:false,quarter:true}];
       }
       db.linkedUrl=next.syncUrl;
     });
@@ -2366,7 +2796,7 @@ function syncModal() {
   drawStatus();
 }
 async function copyScript() {
-  const text=$('appsSource').textContent.trim();
+  const text=$('appsSource').textContent;
   try {await navigator.clipboard.writeText(text);}
   catch {
     const el=document.createElement('textarea');
@@ -2377,27 +2807,36 @@ async function copyScript() {
   $('syncState').textContent='Apps Script 코드를 복사했습니다.';
 }
 function pendingKeys(queue) {
-  return {ids:new Set(queue.flatMap(q=>q.ids)), logs:new Set(queue.flatMap(q=>q.logs)),zones:queue.some(q=>q.zones)};
+  return {ids:new Set(queue.flatMap(q=>q.ids)), logs:new Set(queue.flatMap(q=>q.logs)),
+    zones:queue.some(q=>q.zones),quarter:queue.some(q=>q.quarter)};
 }
 function syncPayload(queue) {
-  const {ids,logs,zones}=pendingKeys(queue);
+  const {ids,logs,zones,quarter}=pendingKeys(queue);
   return {action:'sync',token:prefs.token,actor:prefs.actor,baseRevision:db.revision,atomic:true,
+    ...(quarter || !db.revision?{quarter:{...db.quarter,confirmedOnly:true},quarterArchives:db.quarterArchives}:{}),
     boxes:db.boxes.filter(b=>ids.has(b.id)),deletedBoxes:db.deletedBoxes.filter(d=>ids.has(d.id)),
     newHistory:db.historyLog.filter(h=>logs.has(h.id)),zones:db.zones,zonesChanged:zones};
 }
 async function exchange(config,payload=null) {
+  const needsQuarter=db.quarter.auditActive || db.quarterArchives.length || db.quarter.current!==defaultQuarter().current;
+  const body=payload && JSON.stringify(payload);
+  // A v2 server can accept a box update while silently dropping the archive.
+  // Check its pull response before sending a quarter transition.
+  if (payload?.quarter && needsQuarter) await exchange(config);
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),35000);
   try {
     const url=new URL(config.syncUrl);
     const opts={signal:ctrl.signal,cache:'no-store',credentials:'omit'};
-    if (payload) Object.assign(opts,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
+    if (payload) Object.assign(opts,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});
     else {url.searchParams.set('action','pull');url.searchParams.set('token',config.token);}
     const r=await fetch(url,opts);
     check(r.ok,'시트에 연결하지 못했습니다.');
     const result=await r.json();
     check(result.ok,result.error || '시트 연결을 확인하세요.');
-    const state=validateData(payload?result.state:result);
+    const received=payload?result.state:result;
+    if (needsQuarter) check(received?.quarter,'분기 실사를 지원하는 Apps Script v2.2로 업데이트하세요.');
+    const state=validateData(received);
     check(Number.isSafeInteger(state.revision),'시트 버전을 확인하세요.');
     return payload?result:{state};
   } finally {clearTimeout(timer);}
@@ -2405,17 +2844,28 @@ async function exchange(config,payload=null) {
 // Keep only edits made after the request began. They must survive even if the
 // response contains the previous version of the very same box.
 function adoptState(remote,remaining) {
-  const {ids,logs,zones}=pendingKeys(remaining);
+  const {ids,logs,zones,quarter}=pendingKeys(remaining);
   const boxes=[...remote.boxes.filter(b=>!ids.has(b.id)),...db.boxes.filter(b=>ids.has(b.id))];
   const history=new Map(remote.historyLog.map(h=>[h.id,h]));
   for (const h of db.historyLog) if (logs.has(h.id)) history.set(h.id,h);
   const deletedBoxes=[...(remote.deletedBoxes||[]).filter(d=>!ids.has(d.id)),...db.deletedBoxes.filter(d=>ids.has(d.id))];
   check(new Set(boxes.map(b=>norm(b.code))).size===boxes.length,'같은 박스 코드가 있습니다. 다시 동기화하세요.');
   const previous=db;
+  const next=quarter?db.quarter:{...remote.quarter};
+  const sameAudit=next.auditActive && db.quarter.auditActive && db.quarter.startedAt===next.startedAt;
+  if (sameAudit) {
+    next.confirmedOnly=db.quarter.confirmedOnly;
+    next.autoAdvance=db.quarter.autoAdvance;
+  }
   db={...db,boxes,deletedBoxes,pending:remaining,revision:remote.revision,
+    quarter:next,quarterArchives:quarter?db.quarterArchives:remote.quarterArchives,
     historyLog:[...history.values()].sort((a,b)=>b.timestamp.localeCompare(a.timestamp)),
     zones:unique([...(zones?db.zones:remote.zones),...boxes.map(b=>b.zone)])};
   if (!db.zones.length) db.zones=[...DEFAULT_ZONES];
+  if (next.auditActive && !sameAudit) {
+    db.activeId=boxes.filter(b=>!isConfirmedBox(b)).sort(byCode)[0]?.id || '';
+    db.undo=null;
+  }
   db.activeId=active()?.id || '';
   if (!getUndo()) db.undo=null;
   for (const b of [...boxes,...deletedBoxes]) db.nextNumber=Math.max(db.nextNumber,boxNumber(b.code)+1);
@@ -2436,15 +2886,19 @@ async function syncNow(mode,config=prefs) {
     const result=await exchange(config,push?syncPayload(queue):null);
     if (config.syncUrl===prefs.syncUrl && config.token===prefs.token) connected=true;
     if (mode==='test') syncMessage='연결 성공 · '+result.state.boxes.length+'박스';
-    else if (result.accepted===false) {
-      conflict=result;
-      syncMessage='겹친 변경을 확인하세요. 전송을 보류했습니다.';
-      toast(syncMessage);
-    } else {
-      if (push) {
-        const sent=new Set(queue.map(q=>q.id));
-        adoptState(result.state,db.pending.filter(q=>!sent.has(q.id)));
-      } else if (!db.pending.length && (mode!=='auto' || result.state.revision!==db.revision)) {
+    else {
+      const sent=new Set(queue.map(q=>q.id)),remaining=db.pending.filter(q=>!sent.has(q.id));
+      // A local rollover made while a push was in flight must not overwrite
+      // other workers' changes merged into that response.
+      const staleQuarter=push && result.merged && remaining.some(q=>q.quarter);
+      if (result.accepted===false || staleQuarter) {
+        conflict=staleQuarter?{...result,conflictBoxes:['분기 설정']}:result;
+        syncMessage=conflict.conflictBoxes.includes('분기 설정')?'분기 설정이 변경되었습니다. 시트 내용을 확인하세요.':'겹친 변경을 확인하세요. 전송을 보류했습니다.';
+        toast(syncMessage);
+        return;
+      }
+      if (push) adoptState(result.state,remaining);
+      else if (!db.pending.length && (mode!=='auto' || result.state.revision!==db.revision)) {
         adoptState(result.state,[]);
       }
       syncMessage='동기화 완료 · '+new Date().toLocaleTimeString('ko-KR');
@@ -2461,6 +2915,8 @@ async function syncNow(mode,config=prefs) {
 }
 function resolveConflict(local) {
   const state=conflict.state,codes=new Set(conflict.conflictBoxes.map(norm));
+  const quarterConflict=codes.has('분기 설정');
+  check(!local || !quarterConflict,'분기가 변경되었습니다. JSON을 백업하고 시트 내용을 사용하세요.');
   const stale=new Set([...db.boxes,...db.deletedBoxes].filter(b=>codes.has(norm(b.code))).map(b=>b.id));
   const dirty=pendingKeys(db.pending);
   const before=structuredClone(db);
@@ -2488,7 +2944,7 @@ function resolveConflict(local) {
       adoptState(state,db.pending);
     } else {
       // Drop complete related operations (including both ends of a transfer).
-      let kept=db.pending;
+      let kept=quarterConflict?[]:db.pending;
       for (;;) {
         const count=kept.length;
         kept=kept.filter(q=>{
@@ -2533,7 +2989,18 @@ function resetDataModal() {
 const commands={
   worker:workerModal,sync:syncModal,close:()=>dialog.close(),copy:copyScript,
   import:importModal,lists:listsModal,clearData:resetDataModal,
-  excel:()=>download('패널_재고_'+today()+'.xls','\uFEFF'+exportXml(),'application/vnd.ms-excel'),
+  quarter:quarterModal,manageQuarter:quarterModal,saveQuarter,startQuarter:confirmStartQuarter,finishQuarter:confirmFinishQuarter,
+  confirmAudit:id=>confirmAudit(id),emptyAudit:confirmEmptyBox,
+  quickPass:id=>{check(!auditDiff(boxById(id)).changed,'수정 내용을 확인하세요.');confirmAudit(id);},
+  resetAudit:id=>reviseAudit(id),restoreAudit:id=>reviseAudit(id,true),
+  nextPending:()=>selectBox(nextPending()),
+  filterAudit:value=>{auditFilter=value;expansion.clear();drawFilters();drawResults();},
+  scope:value=>{transact(()=>db.quarter.confirmedOnly=value==='confirmed');refresh();},
+  excel:()=>downloadExcel(),archiveExcel:i=>downloadExcel(db.quarterArchives[i]),
+  archiveJson:i=>{
+    const archive=db.quarterArchives[i];
+    download(`패널_재고_${archive.label}_${today()}.json`,JSON.stringify(backupData(archive),null,2),'application/json');
+  },
   json:()=>download('패널_재고_'+today()+'.json',JSON.stringify(backupData(),null,2),'application/json'),
   activeInfo:()=>boxModal(active()),new:()=>boxModal(),info:id=>boxModal(boxById(id)),
   select:id=>selectBox(boxById(id)),findBox:code=>selectBox(boxByCode(code),true),
@@ -2715,8 +3182,8 @@ setPolling();
 resumeSync();
 window.panelInventoryCounter={
   getState:()=>structuredClone(db),getHistory:()=>structuredClone(db.historyLog),
-  parseSpeechTranscript,applyVoiceTranscript,buildInventoryExcelXml:()=>({xml:exportXml(),total:stats(db.boxes).panels}),
-  getSortingRows:(zone='')=>sortingRows(db.boxes.filter(b=>!zone || b.zone===zone)),
+  parseSpeechTranscript,applyVoiceTranscript,buildInventoryExcelXml,auditDiff,isConfirmedBox,
+  getSortingRows:(zone='')=>sortingRows(activeScopeBoxes().filter(b=>!zone || b.zone===zone)),
   advanceBox:()=>neighbor(1),returnToPreviousBox:()=>neighbor(-1),resetEntryForm:resetEntry,
   undoLastAddition:commands.undo,qrMatrix,qrSvg,parseImport
 };
@@ -2730,15 +3197,19 @@ if (document.modelContext?.registerTool) {
       execute:input=>{const result=receive({...input,model:input.itemName});refresh(true);return result;}});
     register({name:'read_inventory_summary',title:'재고 요약 확인',description:'전체 박스와 재고 합계를 확인합니다.',
       inputSchema:{type:'object',properties:{}},annotations:{readOnlyHint:true},
-      execute:()=>({...stats(db.boxes),currentBox:shownCode(),itemCount:modelTotals(db.boxes).length,totalQuantity:stats(db.boxes).panels,
-        groupTotals:Object.fromEntries(GROUPS.map(g=>[g,db.boxes.flatMap(b=>b.items).filter(i=>i.group===g).reduce((a,i)=>a+i.quantity,0)]))})});
+      execute:()=>{
+        const boxes=activeScopeBoxes(),summary=stats(boxes);
+        return {...summary,currentBox:shownCode(),itemCount:modelTotals(boxes).length,totalQuantity:summary.panels,
+          groupTotals:Object.fromEntries(GROUPS.map(g=>[g,boxes.flatMap(b=>b.items).filter(i=>i.group===g).reduce((a,i)=>a+i.quantity,0)]))};
+      }});
   } catch {}
 }
 </script>
-<script type="text/plain" id="appsSource">
-// 패널 재고 관리 v2 · 스프레드시트에 연결된 Apps Script
+<script type="text/plain" id="appsSource">// 패널 재고 관리 v2.2 · 스프레드시트에 연결된 Apps Script
 // 스크립트 속성에 SYNC_TOKEN을 등록하고 setup을 한 번 실행하세요.
 const INVENTORY_TABS = ['박스목록', '재고상세', '변경이력', '_SYNC_STATE'];
+const AUDIT_NAMES = {pending:'미확인',unchanged:'통과',modified:'수정',new:'신규',empty:'비움'};
+const INVENTORY_ACTIONS = ['입고','출고','수정','박스생성','구역이동','박스간이동','삭제','엑셀가져오기','분기이식','실사통과','실사수정','실사마감'];
 
 function setup() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
@@ -2767,12 +3238,83 @@ function inventoryWeek_(value) {
 
 function emptyInventory_() {
   return { revision: 0, updatedAt: '', boxes: [], historyLog: [], zones: ['8층','7층','지하 2층','지하 3층','연구소'],
+    quarter: {current:'2026-Q3',previous:'',auditActive:false,startedAt:'',startedBy:'',confirmedOnly:true,autoAdvance:true},
+    quarterArchives: [], quarterRevision: 0,
     deletedBoxes: [], boxRevisions: {}, zoneRevision: 0 };
 }
 
 function publicState_(state) {
-  const {revision,updatedAt,boxes,historyLog,zones,deletedBoxes} = state;
-  return {revision,updatedAt,boxes,historyLog,zones,deletedBoxes};
+  const {revision,updatedAt,boxes,historyLog,zones,deletedBoxes,quarter,quarterArchives} = state;
+  return {revision,updatedAt,boxes,historyLog,zones,deletedBoxes,quarter,quarterArchives};
+}
+
+function check_(ok) { if (!ok) throw new Error('잘못된 재고 데이터입니다.'); }
+function validText_(s) { return typeof s==='string' && s.trim()!==''; }
+function validDate_(s) { return typeof s==='string' && Number.isFinite(Date.parse(s)); }
+function quarterLabel_(s) { return typeof s==='string' && /^\d{4}-Q[1-4]$/.test(s); }
+function validateQuarter_(q) {
+  check_(q && quarterLabel_(q.current) && (q.previous==='' || quarterLabel_(q.previous)) &&
+    [q.auditActive,q.autoAdvance,q.confirmedOnly].every(v=>typeof v==='boolean') &&
+    typeof q.startedAt==='string' && typeof q.startedBy==='string' &&
+    (!q.auditActive || (q.previous && q.previous!==q.current && validDate_(q.startedAt) && validText_(q.startedBy))));
+  return q;
+}
+function validateItems_(items) {
+  check_(Array.isArray(items));
+  let quantity=0;
+  const ids=new Set();
+  for (const i of items) {
+    check_(i && validText_(i.id) && !ids.has(i.id) && validText_(i.model) &&
+      ['양품','불량','폐기','없음','기타'].includes(i.group) && validText_(i.category) &&
+      Number.isSafeInteger(i.quantity) && i.quantity>0);
+    ids.add(i.id);
+    i.week=inventoryWeek_(i.week);
+    quantity+=i.quantity;
+  }
+  return quantity;
+}
+function auditLines_(items) {
+  const norm=s=>String(s || '').trim().toUpperCase();
+  return JSON.stringify(items.map(i=>JSON.stringify([
+    norm(i.model).replace(/[\s-]+/g,'').replace(/(\d)\.?V(\d)$/,'$1.$2'),i.group,i.year,i.week,
+    norm(i.grade),norm(i.category),i.quantity,String(i.note || '').trim()
+  ])).sort());
+}
+function validateBox_(b,auditing) {
+  check_(b && validText_(b.id) && validText_(b.code) && validText_(b.zone) && validDate_(b.updatedAt) && !b.quarterArchives);
+  const quantity=validateItems_(b.items);
+  const a=b.audit;
+  if (!auditing && (a==null || a.status==='confirmed')) return quantity;
+  check_(a && Object.prototype.hasOwnProperty.call(AUDIT_NAMES,a.status) &&
+    Number.isSafeInteger(a.baselineQty) && validateItems_(a.baselineItems)===a.baselineQty &&
+    typeof a.baselineLocation==='string' && typeof a.baselineZone==='string' &&
+    (a.status==='new'?a.baselineQty===0 && !a.baselineZone && !a.baselineLocation:validText_(a.baselineZone)) &&
+    (a.status==='pending'?a.verifiedAt==='' && a.verifiedBy==='':validDate_(a.verifiedAt) && validText_(a.verifiedBy)));
+  if (auditing && a.status==='empty') check_(quantity===0);
+  if (auditing && a.status==='unchanged') check_(quantity===a.baselineQty && b.zone===a.baselineZone &&
+    (b.location || '')===a.baselineLocation && auditLines_(b.items)===auditLines_(a.baselineItems));
+  return quantity;
+}
+function validateArchives_(archives) {
+  check_(Array.isArray(archives) && archives.length<=8);
+  for (const a of archives) {
+    check_(a && quarterLabel_(a.label) && validDate_(a.archivedAt) && validText_(a.archivedBy) &&
+      !a.quarterArchives && Array.isArray(a.boxes) && a.counts && a.counts.boxes===a.boxes.length);
+    const ids=new Set(),codes=new Set();
+    let rows=0,panels=0,mixed=0;
+    for (const b of a.boxes) {
+      panels+=validateBox_(b,false);
+      const code=b.code.trim().toUpperCase();
+      check_(!ids.has(b.id) && !codes.has(code));
+      ids.add(b.id);codes.add(code);
+      rows+=b.items.length;
+      if (new Set(b.items.map(i=>i.model.trim().toUpperCase())).size>1) mixed++;
+    }
+    // The client can group known model aliases under the same catalogue name.
+    check_(a.counts.rows===rows && a.counts.panels===panels && Number.isSafeInteger(a.counts.mixed) &&
+      a.counts.mixed>=0 && a.counts.mixed<=mixed);
+  }
+  return archives;
 }
 
 function doGet(e) { return handleInventory_(e.parameter, false); }
@@ -2821,28 +3363,31 @@ function mergeInventory_(current, input) {
   const history = new Map(current.historyLog.map(h => [h.id,h]));
   const conflicts = new Set();
   const changed = new Set();
-  function check(ok) { if (!ok) throw new Error('잘못된 재고 데이터입니다.'); }
-  const validText = s => typeof s === 'string' && s.trim() !== '';
-  const validDate = t => typeof t === 'string' && Number.isFinite(Date.parse(t));
   const key = s => s.trim().toUpperCase();
   const strict = input.atomic === true;
-  check(Array.isArray(input.boxes) && Array.isArray(input.zones) && input.zones.every(validText));
+  check_(Array.isArray(input.boxes) && Array.isArray(input.zones) && input.zones.every(validText_));
+  const quarter=input.quarter===undefined?current.quarter:validateQuarter_(input.quarter);
+  const archives=input.quarterArchives===undefined?current.quarterArchives:validateArchives_(input.quarterArchives);
+  const quarterChanged=JSON.stringify(quarter)!==JSON.stringify(current.quarter) ||
+    (archives!==current.quarterArchives && JSON.stringify(archives)!==JSON.stringify(current.quarterArchives));
+  // A rollover or close spans the entire inventory. Never merge a stale snapshot
+  // across that boundary, even if an old client sends only a newly added box.
+  if (merged && (quarterChanged || (current.quarterRevision>base && !input.quarter))) {
+    return {state:current,merged:true,accepted:false,conflictBoxes:['분기 설정']};
+  }
   function apply(record, removing) {
     const id = record.id;
     const time = removing ? record.deletedAt : record.updatedAt;
-    check(validText(id) && validDate(time) && !changed.has(id));
+    check_(validText_(id) && validDate_(time) && !changed.has(id));
     changed.add(id);
     const previous = boxes.get(id), tombstone = deleted.get(id);
-    if (!removing) {
-      check(validText(record.code) && validText(record.zone) && Array.isArray(record.items));
-      record = {...record,items:record.items.map(item=>({...item,week:inventoryWeek_(item.week)}))};
-      const itemIds = new Set();
-      for (const item of record.items) {
-        check(validText(item.id) && !itemIds.has(item.id) && validText(item.model) &&
-          ['양품','불량','폐기','없음','기타'].includes(item.group) && validText(item.category) &&
-          Number.isSafeInteger(item.quantity) && item.quantity > 0);
-        itemIds.add(item.id);
-      }
+    if (!removing) validateBox_(record,quarter.auditActive);
+    if (previous && current.quarter.auditActive && quarter.auditActive && current.quarter.startedAt===quarter.startedAt) {
+      // Existing carried boxes can be emptied, but their source inventory is immutable.
+      const a=previous.audit;
+      if (removing) check_(a.status==='new');
+      else check_(record.audit.baselineZone===a.baselineZone && record.audit.baselineLocation===a.baselineLocation &&
+        record.audit.baselineQty===a.baselineQty && auditLines_(record.audit.baselineItems)===auditLines_(a.baselineItems));
     }
     const previousTime = tombstone ? tombstone.deletedAt : previous && previous.updatedAt;
     const code = (previous && previous.code) || record.code || (tombstone && tombstone.code) || id;
@@ -2870,6 +3415,7 @@ function mergeInventory_(current, input) {
   const codes = new Set();
   let duplicate = false;
   for (const b of boxes.values()) {
+    if (quarter.auditActive) check_(b.audit && Object.prototype.hasOwnProperty.call(AUDIT_NAMES,b.audit.status));
     if (codes.has(key(b.code))) { duplicate = true; conflicts.add(b.code); }
     codes.add(key(b.code));
   }
@@ -2881,13 +3427,15 @@ function mergeInventory_(current, input) {
     return {state:current,merged:merged,accepted:false,conflictBoxes:Array.from(conflicts)};
   }
   for (const h of input.newHistory || []) {
-    check(validText(h.id) && validDate(h.timestamp) && Number.isSafeInteger(h.delta));
+    check_(validText_(h.id) && validDate_(h.timestamp) && Number.isSafeInteger(h.delta) &&
+      (h.action===undefined || INVENTORY_ACTIONS.includes(h.action)));
     if (!history.has(h.id)) history.set(h.id,h);
   }
   const zones = new Set(input.zonesChanged ? input.zones : current.zones);
   if (!strict) input.zones.forEach(z => zones.add(z));
   boxes.forEach(b => zones.add(b.zone));
   const state = {revision:revision,updatedAt:new Date().toISOString(),boxes:Array.from(boxes.values()),
+    quarter:quarter,quarterArchives:archives,quarterRevision:quarterChanged?revision:current.quarterRevision || 0,
     historyLog:Array.from(history.values()).sort((a,b) => b.timestamp.localeCompare(a.timestamp)),
     zones:Array.from(zones),deletedBoxes:Array.from(deleted.values()),
     boxRevisions:Object.fromEntries(versions),zoneRevision:input.zonesChanged ? revision : current.zoneRevision || 0};
@@ -2900,7 +3448,10 @@ function readInventory_(book) {
   const rows = sheet.getRange(1,1,sheet.getLastRow(),1).getValues();
   const state = JSON.parse(rows.map(row => String(row[0]).slice(1)).join(''));
   if (!Array.isArray(state.boxes) || !Array.isArray(state.historyLog)) throw new Error('저장 상태를 확인하세요.');
-  for (const box of state.boxes) for (const item of box.items) item.week=inventoryWeek_(item.week);
+  state.quarter=validateQuarter_(state.quarter===undefined?emptyInventory_().quarter:state.quarter);
+  state.quarterArchives=validateArchives_(state.quarterArchives===undefined?[]:state.quarterArchives);
+  state.quarterRevision=state.quarterRevision || 0;
+  for (const b of state.boxes) validateBox_(b,state.quarter.auditActive);
   if (JSON.stringify(state.zones)===JSON.stringify(['8층','지하']))
     state.zones=emptyInventory_().zones.concat('지하');
   return state;
@@ -2927,12 +3478,15 @@ function writeInventory_(book, state) {
       if (!before) sheet.setColumnWidths(1,width,145);
     }
   }
-  const list = [['박스 코드','구역','파레트 / 세부 위치','이전 번호','박스 메모','모델 수','총 수량','수정 시각','작업자','박스 ID']];
+  const list = [['박스 코드','구역','파레트 / 세부 위치','이전 번호','박스 메모','모델 수','총 수량','수정 시각','작업자','박스 ID',
+    '실사상태','이전분기수량','증감','확인시각','확인자']];
   const items = [['박스 코드','구역','파레트 / 세부 위치','모델','구분','연도','주차','등급','상세 분류','수량','비고','수정 시각','작업자','항목 ID']];
   const log = [['시각','작업자','작업','박스 코드','증감','내용','기록 ID']];
   for (const b of state.boxes.slice().sort((a,b) => a.code.localeCompare(b.code,'ko',{numeric:true}))) {
+    const a=b.audit,n=b.items.reduce((sum,i)=>sum+i.quantity,0);
     list.push([b.code,b.zone,b.location,b.legacyCode,b.note,new Set(b.items.map(i => i.model.toUpperCase())).size,
-      b.items.reduce((n,i) => n+i.quantity,0),b.updatedAt,b.updatedBy,b.id]);
+      n,b.updatedAt,b.updatedBy,b.id,...(a && a.status!=='confirmed'?
+        [AUDIT_NAMES[a.status],a.baselineQty,n-a.baselineQty,a.verifiedAt,a.verifiedBy]:['','','','',''])]);
     for (const i of b.items) items.push([b.code,b.zone,b.location,i.model,i.group,i.year,inventoryWeek_(i.week),i.grade,i.category,i.quantity,i.note,i.updatedAt,i.updatedBy,i.id]);
   }
   for (const h of state.historyLog) log.push([h.timestamp,h.actor,h.action,h.boxCode,h.delta,h.summary,h.id]);
@@ -2951,8 +3505,7 @@ function writeInventory_(book, state) {
   SpreadsheetApp.flush();
 }
 </script>
-<script type="text/plain" id="guideSource">
-# 패널 재고 관리 v2 Google Sheets 연결
+<script type="text/plain" id="guideSource"># 패널 재고 관리 v2 Google Sheets 연결
 
 ## 1. 시트 준비
 1. 관리자 한 명이 새 Google 스프레드시트를 엽니다. 기존 업무용 탭이 있는 문서는 피하세요.
@@ -2980,6 +3533,11 @@ function writeInventory_(book, state) {
 - 이 배포 방식에서는 주소와 토큰을 아는 사람이 조회와 변경을 할 수 있습니다. 작업자 이름은 로그인 인증이 아닙니다. 공유 PC의 브라우저 설정에는 토큰이 남고, 받기 요청의 주소에도 토큰이 포함됩니다. 요청 주소와 로그를 공유하지 마세요. 토큰을 바꾸려면 SYNC_TOKEN과 각 기기의 설정을 함께 변경하세요.
 - 연결 오류가 나면 /exec 주소, 배포 권한, 토큰, setup 실행 여부를 확인하세요. 코드를 바꾼 경우 배포 관리에서 기존 배포를 수정해 새 버전으로 배포하세요.
 - 자동 동기화는 주기적으로 시트를 확인합니다. 사용자가 많아 실행 제한이 발생하면 간격을 늘리세요. 긴 변경 이력은 저장 공간과 처리 시간에 영향을 줄 수 있습니다. 정기적으로 JSON 백업을 다운로드하세요.
+
+## 5. 분기 이식과 팀 실사
+1. 앱과 Apps Script를 v2.2로 업데이트하고 모든 작업자가 대기 중인 변경을 보냅니다. 관리자는 최신 시트를 받아 새 분기로 이식한 뒤 시트로 보냅니다.
+2. 작업자는 시트에서 받아 새 분기를 확인하고 서로 다른 박스를 맡습니다. 수정한 박스는 적용 버튼을 눌러 확정합니다.
+3. 모두 전송을 마치면 관리자가 다시 받아 미확인 수량을 확인하고 실사를 마감한 뒤 시트로 보냅니다.
 </script>
 </body>
 </html>
