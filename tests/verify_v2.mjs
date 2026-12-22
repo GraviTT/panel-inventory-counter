@@ -142,11 +142,13 @@ describe('실제 바탕화면 .xls 두 파일',()=>{
       assert.equal(item.boxes[0].legacyCode,zone+'-1');
     });
   }
-  test('BOX-001~071 연속 번호, 634개, v2 재입력 후 원본 상세와 이력 보존',()=>{
+  test('8층-01~34 · 지하-01~37 기존 번호 유지, 634개, v2 재입력 후 원본 상세와 이력 보존',()=>{
     assert.deepEqual(counts(combined.boxes),{boxes:71,panels:634,rows:203,mixed:9});
-    assert.deepEqual(combined.boxes.map(b=>b.code),Array.from({length:71},(_,i)=>'BOX-'+String(i+1).padStart(3,'0')));
+    const expectedCodes=[...Array.from({length:34},(_,i)=>'8층-'+String(i+1).padStart(2,'0')),
+      ...Array.from({length:37},(_,i)=>'지하-'+String(i+1).padStart(2,'0'))];
+    assert.deepEqual(combined.boxes.map(b=>b.code),expectedCodes);
     assert.deepEqual(combined.zones,[...zones,'지하']);
-    assert.equal(combined.nextNumber,72);
+    assert.equal(combined.nextNumber,1);
     assert.equal(report.total,634);
     assert.deepEqual(report.imported.boxes,combined.boxes);
     assert.deepEqual(report.imported.historyLog,combined.historyLog);
@@ -667,10 +669,22 @@ test('다중 엑셀 한 번에 불러오기(병합·교체) 및 모바일 상단
   await page.locator('#submit').click();
   const after=await state(page);
   assert.deepEqual(counts(after.boxes),{boxes:71,rows:203,mixed:9,panels:634});
-  assert.equal(after.boxes[0].code,'BOX-001');
+  assert.equal(after.boxes[0].code,'8층-01');
   assert.equal(after.boxes[0].zone,'8층');
-  assert.equal(after.boxes[34].code,'BOX-035');
+  assert.equal(after.boxes[34].code,'지하-01');
   assert.equal(after.boxes[34].zone,'지하');
+
+  // Auto sequential numbering option still works when explicitly chosen.
+  await page.locator('[data-act="import"]').click();
+  await page.locator('#file').setInputFiles(inputs.map(i=>join(directory,i.file)));
+  await page.locator('#importPreview').getByText('총 2개 파일 선택됨').waitFor();
+  await page.locator('#importMode').selectOption('replace');
+  await page.locator('#numbering').selectOption('auto');
+  page.once('dialog',d=>d.accept());
+  await page.locator('#submit').click();
+  const autoAfter=await state(page);
+  assert.equal(autoAfter.boxes[0].code,'BOX-001');
+  assert.equal(autoAfter.boxes[34].code,'BOX-035');
 });
 
 
@@ -725,7 +739,7 @@ function checkQuarterBoxes(boxes) {
   assert.deepEqual(counts(boxes.slice(34)),{boxes:123,rows:351,panels:1089,mixed:23});
   for (const [n,b] of boxes.entries()) {
     const zone=n<34?'8층':'지하',old=String(n<34?n+1:n-33);
-    assert.deepEqual([b.code,b.zone,b.legacyCode,b.legacyBoxNumber],['BOX-'+String(n+1).padStart(3,'0'),zone,zone+'-'+old,old]);
+    assert.deepEqual([b.code,b.zone,b.legacyCode,b.legacyBoxNumber],[zone+'-'+old.padStart(2,'0'),zone,zone+'-'+old,old]);
   }
 }
 const inventoryLines=boxes=>boxes.flatMap(b=>b.items.map(i=>
@@ -818,7 +832,7 @@ for (const file of [workbookPath,snapshotPath]) {
     assert.equal(snapshot.version,2);
     assert.equal(snapshot.historyLog.length,1);
     assert.equal(snapshot.historyLog[0].summary,'2026년 3분기 공식 데이터 등록');
-    assert.deepEqual([before.quarter.current,before.quarter.previous,before.quarter.auditActive,before.nextNumber],['2026-Q3','',false,158]);
+    assert.deepEqual([before.quarter.current,before.quarter.previous,before.quarter.auditActive,before.nextNumber],['2026-Q3','',false,1]);
     checkQuarterBoxes(before.boxes);
     assert.deepEqual(inventoryLines(before.boxes),inventoryLines(snapshot.boxes));
     if (file===snapshotPath) assert.deepEqual(before.boxes,snapshot.boxes);
@@ -1042,9 +1056,9 @@ describe('v2.2 분기 이식 · 실사',()=>{
     assert.deepEqual(await page.evaluate(text=>parseImport(text,'Q3.json').data.boxes,json.text),q3.boxes);
   });
 
-  test('BOX-001 통과, BOX-002 4→2 수정 후 확정, 범위 전환과 Excel 17열',async t=>{
+  test('8층-01 통과, 8층-02 4→2 수정 후 확정, 범위 전환과 Excel 17열',async t=>{
     const page=await during(t);
-    assert.equal((await activeBox(page)).code,'BOX-001');
+    assert.equal((await activeBox(page)).code,'8층-01');
     assert.match(await page.locator('#auditStrip').innerText(),/변동 없음 · 4분기 적용/);
     await action(page,'confirmAudit');
     const first=(await state(page)).boxes[0];
@@ -1052,7 +1066,7 @@ describe('v2.2 분기 이식 · 실사',()=>{
     assert.equal(first.audit.verifiedBy,'기본 작업자');
     assert.ok(Date.parse(first.audit.verifiedAt));
     assert.equal((await state(page)).historyLog[0].action,'실사통과');
-    assert.equal((await activeBox(page)).code,'BOX-002');
+    assert.equal((await activeBox(page)).code,'8층-02');
     assert.equal((await activeBox(page)).items[0].quantity,4);
     await changeAmount(page,2);
     assert.equal((await activeBox(page)).audit.status,'pending');
@@ -1066,14 +1080,14 @@ describe('v2.2 분기 이식 · 실사',()=>{
     assert.equal(applied.historyLog[0].action,'실사수정');
     assert.equal(applied.historyLog[0].delta,-2);
     assert.match(applied.historyLog[0].summary,/3분기 4→2 \(-2\)/);
-    assert.equal((await activeBox(page)).code,'BOX-003');
+    assert.equal((await activeBox(page)).code,'8층-03');
     const report=await checkScope(page,2,11);
     const [head,one,two]=report.sheets['박스 현황'];
     assert.equal(head.length,17);
     assert.deepEqual(head.slice(-5),['실사상태','이전분기수량','증감','확인일시','확인자']);
     assert.deepEqual(one.slice(-5),['통과',9,0,first.audit.verifiedAt,'기본 작업자']);
     assert.deepEqual(two.slice(-5),['수정',4,-2,applied.boxes[1].audit.verifiedAt,'기본 작업자']);
-    assert.ok(report.imported.historyLog.every(h=>['BOX-001','BOX-002'].includes(h.boxCode)));
+    assert.ok(report.imported.historyLog.every(h=>['8층-01','8층-02'].includes(h.boxCode)));
     const file=await downloaded(page,'header [data-act=excel]');
     assert.match(file.name,/^패널_재고_2026-Q4_\d{4}-\d\d-\d\d\.xls$/);
     assert.deepEqual(await page.evaluate(text=>parseImport(text,'Q4.xls').data.boxes,file.text),report.imported.boxes);
@@ -1104,7 +1118,7 @@ describe('v2.2 분기 이식 · 실사',()=>{
     await action(page,'resetAudit');
     assert.equal((await activeBox(page)).audit.verifiedAt,'');
     await page.locator('#auditStrip [data-act=emptyAudit]').click();
-    assert.match(await page.locator('#modal').innerText(),/BOX-002를 비움 처리하고 4분기 적용할까요/);
+    assert.match(await page.locator('#modal').innerText(),/8층-02를 비움 처리하고 4분기 적용할까요/);
     await page.locator('#submit').click();
     assert.equal((await activeBox(page)).audit.status,'empty');
     assert.deepEqual((await activeBox(page)).items,[]);
@@ -1112,7 +1126,7 @@ describe('v2.2 분기 이식 · 실사',()=>{
     await action(page,'new');
     await page.locator('#submit').click();
     const added=await activeBox(page);
-    assert.equal(added.code,'BOX-072');
+    assert.equal(added.code,'8층-35');
     assert.equal(added.audit.status,'new');
     assert.equal(added.audit.baselineQty,0);
     await page.evaluate(item=>{receive(item);refresh();},sample);
@@ -1182,15 +1196,15 @@ describe('v2.2 분기 이식 · 실사',()=>{
     assert.equal(await page.locator('[data-card]').count(),1);
     assert.equal(await page.locator('[data-act=quickPass]').count(),0);
     await action(page,'confirmAudit');
-    assert.equal((await activeBox(page)).code,'BOX-035');
+    assert.equal((await activeBox(page)).code,'지하-01');
     await action(page,'filterAudit','pending');
     assert.equal(await page.locator('[data-card]').count(),70);
     await action(page,'quickPass',q4.boxes[1].id);
-    assert.equal((await activeBox(page)).code,'BOX-003');
+    assert.equal((await activeBox(page)).code,'8층-03');
     await action(page,'filterAudit','confirmed');
     assert.deepEqual(await page.locator('.auditBadge').allTextContents(),['수정 0','통과']);
     await page.locator('#auditBanner [data-act=nextPending]').click();
-    assert.equal((await activeBox(page)).code,'BOX-004');
+    assert.equal((await activeBox(page)).code,'8층-04');
     await action(page,'filterAudit','');
     assert.equal(await page.locator('[data-card]').count(),71);
   });
@@ -1400,10 +1414,63 @@ test('신규 접속 시 2026-Q3 기본 베이스 데이터(157박스·1,456개) 
   assert.equal(loaded.quarter.current,'2026-Q3');
   assert.equal(loaded.quarter.auditActive,false);
   assert.deepEqual(counts(loaded.boxes),q3Counts);
-  assert.equal(loaded.boxes[0].code,'BOX-001');
+  assert.equal(loaded.boxes[0].code,'8층-01');
   assert.equal(loaded.boxes[0].zone,'8층');
-  assert.equal(loaded.boxes[34].code,'BOX-035');
+  assert.equal(loaded.boxes[34].code,'지하-01');
   assert.equal(loaded.boxes[34].zone,'지하');
+  assert.equal(loaded.boxes[156].code,'지하-123');
+
+  // Collapsed box cards show model + defect summary and hide redundant 구 8층-1 tag.
+  const firstCardText=await page.locator('[data-card]').first().locator('summary').innerText();
+  assert.ok(!firstCardText.includes('구 8층-1'));
+  const fourthCollapsed=await page.locator('[data-card]').nth(3).locator('.collapsedText').textContent();
+  assert.match(fourthCollapsed,/\(\d+\)/);
+
+  // Box picker searches by model/defect & ranks numeric jump cleanly.
+  await page.locator('#code').click();
+  await page.locator('#jump').fill('노란얼룩');
+  const stainTexts=await page.locator('#boxList button').allInnerTexts();
+  assert.ok(stainTexts.length>0 && stainTexts.every(s=>s.includes('노란얼룩')));
+  await page.locator('#jump').fill('15');
+  const firstNum=await page.locator('#boxList button b').first().innerText();
+  assert.equal(firstNum,'8층-15');
+  await page.keyboard.press('Escape');
+
+  // New box modal auto-suggests next zone number and updates on zone change.
+  await action(page,'new');
+  assert.equal(await page.locator('#newCode').inputValue(),'8층-35');
+  await page.locator('#newZone').selectOption('지하');
+  assert.equal(await page.locator('#newCode').inputValue(),'지하-124');
+  await page.locator('#modal .modalFoot [data-act=close]').click();
+
+  // Existing localStorage with legacy BOX-001..BOX-157 auto-upgrades on reload (both untouched Q3 & mid-Q4 audit).
+  const untouchedLegacy=structuredClone(loaded);
+  untouchedLegacy.boxes.forEach((b,idx)=>{ b.code='BOX-'+String(idx+1).padStart(3,'0'); });
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[v2Key,untouchedLegacy]);
+  await page.reload();
+  const upgradedQ3=await state(page);
+  assert.equal(upgradedQ3.boxes[0].code,'8층-01');
+  assert.equal(upgradedQ3.boxes[34].code,'지하-01');
+  assert.equal(upgradedQ3.boxes[156].code,'지하-123');
+
+  // Mid-Q4 audit with legacy BOX-001..BOX-157 preserves audit progress & edits while fixing box codes.
+  await action(page,'quarter');
+  await action(page,'startQuarter');
+  await page.click('#submit');
+  const q4Seed=await state(page);
+  q4Seed.boxes.forEach((b,idx)=>{ b.code='BOX-'+String(idx+1).padStart(3,'0'); });
+  q4Seed.quarterArchives[0].boxes.forEach((b,idx)=>{ b.code='BOX-'+String(idx+1).padStart(3,'0'); });
+  q4Seed.boxes[0].note='현장 메모 유지 확인';
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[v2Key,q4Seed]);
+  await page.reload();
+  const upgraded=await state(page);
+  assert.equal(upgraded.quarter.current,'2026-Q4');
+  assert.equal(upgraded.quarter.auditActive,true);
+  assert.equal(upgraded.boxes[0].code,'8층-01');
+  assert.equal(upgraded.boxes[0].note,'현장 메모 유지 확인');
+  assert.equal(upgraded.boxes[34].code,'지하-01');
+  assert.equal(upgraded.boxes[156].code,'지하-123');
+  assert.equal(upgraded.quarterArchives[0].boxes[34].code,'지하-01');
 
   // Explicit reset keeps empty state across reload (never re-seeds unexpectedly).
   await page.locator('#dataMenu summary').click();
@@ -1418,5 +1485,7 @@ test('신규 접속 시 2026-Q3 기본 베이스 데이터(157박스·1,456개) 
   await page.locator('#modal [data-act="loadBase"]').click();
   const restored=await state(page);
   assert.equal(restored.quarter.current,'2026-Q3');
+  assert.equal(restored.boxes[0].code,'8층-01');
+  assert.equal(restored.boxes[34].code,'지하-01');
   assert.deepEqual(counts(restored.boxes),q3Counts);
 });
