@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F172A">
-<title>패널 재고 관리</title>
+<title>패널 재고 관리 v2.3</title>
 <style>
 :root{
   --navy:#0f172a;--ink:#16243a;--muted:#52647b;--line:#e2e8f0;--soft:#f1f5f9;
@@ -745,6 +745,7 @@ a{color:var(--teal)}
       <details id="dataMenu">
         <summary>더보기<i data-icon="down"></i></summary>
         <div class="pop panel">
+          <button data-act="loadBase"><i data-icon="upload"></i>3분기 기본 데이터</button>
           <button data-act="json"><i data-icon="download"></i>JSON 백업</button>
           <button data-act="lists"><i data-icon="list"></i>선택 목록 관리</button>
           <button data-act="clearData" class="red"><i data-icon="trash"></i>전체 기록 초기화</button>
@@ -859,6 +860,7 @@ a{color:var(--teal)}
 <dialog id="modal" aria-labelledby="modalTitle"></dialog>
 <div id="toast" role="status" hidden></div>
 <section id="printArea"></section>
+<script src="./q3-base-data.js"></script>
 <script>
 
 'use strict';
@@ -867,6 +869,15 @@ const OLD = 'panel-inventory-counter-v1', OLD_LIST = 'panel-inventory-counter-hi
 const clean = x => String(x ?? '').trim();
 const norm = x => clean(x).toUpperCase();
 const modelKey = name => norm(name).replace(/[\s-]+/g,'').replace(/(\d)\.?V(\d)$/,'$1.$2');
+// 품목표의 별칭도 검색되지만, 집계·혼합 판정에는 같은 대표 모델을 쓴다.
+const MODEL_ALIASES = {
+  'G121XN01':['G121XN01 V0'], 'G133BI':['G133BI191855D52E30PC'],
+  'G156XTN01.0':['G156XTN01 V0'], 'G150XTN03.4':['G150XTN03 V4'],
+  'M121GNX2':['M121GNX2 R1'], 'ZK097':['ZK0971024768IIVHA'],
+  'DV150X0M-N10':['DV150X0M-N10-A'], 'DV150X0M-N12':['DV150X0M-N12-A'],
+  'LM195WD2 SL A1':['LM195WD2-SLA1'], 'T215HVN01.1':['T215HVN01 V1'],
+  'M270HVN02.0':['M270HVN02 V0'], 'P270HVN02.0':['P270HVN02 V0']
+};
 // 모델명, 인치, 기본 코드, 등급별 코드. 코드가 미정이면 빈칸을 유지한다.
 const CATALOG_ENTRIES = [
   ['G150XTN03.5','15','12-150011-01',{Z:'12-150011-01',P:'12-150011-02',N:'12-150011-03'}],
@@ -926,13 +937,14 @@ const CATALOG_ENTRIES = [
   ['MH097XN02.2','9.7','12-097003-01'],
   ['MH097XN02.3','9.7','12-097002-01'],
   ['RX097G-0102','9.7','12-097015-01'],
-  ['BI097XN02 V.Y','9.7',''],
+  ['BI097XN02 V.Y','9.7','MH-LCD-097-003A'],
   ['NO9.7','9.7',''],
   ['HT121X01-300','12.1',''],
   ['A102VW01.4','10.2','']
-];
-const MODEL_CATALOG = new Map(CATALOG_ENTRIES.map(([model,inch,code,variants]) =>
-  [modelKey(model),{model,inch,codes:{default:code,...variants}}]));
+].flatMap(([model,inch,code,variants])=>[model,...(MODEL_ALIASES[model]||[])]
+  .map(name=>[name,inch,code,variants,model]));
+const MODEL_CATALOG = new Map(CATALOG_ENTRIES.map(([name,inch,code,variants,model]) =>
+  [modelKey(name),{model,inch,codes:{default:code,...variants}}]));
 const DEFAULT_MODELS = CATALOG_ENTRIES.map(([model])=>model).sort();
 const canonicalModel = name => MODEL_CATALOG.get(modelKey(name))?.model || clean(name);
 const FREQUENT_MODELS = ['G156XTN01.0','G215HAN01.3','G150XTN03.5','G150XTN03.4'];
@@ -940,7 +952,7 @@ const SUGGESTIONS = {
   양품:['양품'],
   불량:['이물','이물 A존','이물 B존','녹','얼룩','무라','빛샘','노란얼룩','기포','바코드 없음','폴 불량'],
   폐기:['백라이트 불량','출력불량','라인디펙트','화면미출력','백화면','스크래치','파손','커넥터 파손','시트지 불량','홀 없음',
-    '백화','기구불량','색상불량','프레임 불량','눌림','나사 홀 없음'],
+    '백화','기구불량','색상불량','프레임 불량','눌림','나사 홀 없음','백라이트바 불량','백라이트 더러움'],
   없음:['불량화소 A존','불량화소 B존','불량화소 SpecOut'],
   기타:['기타']
 };
@@ -964,6 +976,7 @@ const aliases = {
   '불량화소 SpecOut':['불량화소 A존','A존 불량화소'],
   'B존 불량화소':['불량화소 B존'],
   '이물':['이물 A존','이물 B존'],
+  '불량 기타':['바코드 없음','폴 불량'],
   '노란얼룩':['노란얼룩(빛샘)'],
   '백라이트 불량':['백라이트바 불량','백라이트 더러움'],
   '백화':['백화면'],
@@ -978,8 +991,18 @@ for (const bucket of BUCKET_COLUMNS) {
   }
 }
 const inferGroup = name => AUTO_GROUP_LOOKUP.get(categoryKey(name));
-const bucketOf = i => BUCKET_LOOKUP.get(categoryKey(i.category)) ||
-  (i.group==='양품'?'양품':i.group==='불량'?'불량 기타':'폐기 기타');
+// '기타'는 재고 목록의 모델별 판정만 집계에 적용한다. 원본 구분과 비고는 유지한다.
+BUCKET_LOOKUP.set('기타','폐기 기타');
+const OTHER_BY_MODEL = new Map([['LM238WF1-SLK1','기구불량']]);
+function bucketOf(i) {
+  const key=categoryKey(i.category);
+  if (key==='기타') {
+    // 구형 파일의 비고를 판독할 수 없으면 입력된 구분만 사용한다.
+    if (/[\uFF61-\uFFDC\uFFFD]/.test(i.note)) return i.group==='불량'?'불량 기타':'폐기 기타';
+    return OTHER_BY_MODEL.get(canonicalModel(i.model)) || BUCKET_LOOKUP.get(key);
+  }
+  return BUCKET_LOOKUP.get(key) || (i.group==='양품'?'양품':i.group==='불량'?'불량 기타':'폐기 기타');
+}
 const matchKey = x => norm(x).replace(/[\s\-번]/g,'');
 const iso = () => new Date().toISOString();
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join('-');
@@ -1123,7 +1146,12 @@ function load() {
     const items = stored(OLD,stored('panel-inventory-counter-backup-v1',[]));
     db = migrate(Array.isArray(items)?items:[],stored(OLD_LIST,stored('panel-inventory-counter-history-backup-v1',{})),
       localStorage.getItem('panel-inventory-counter-current-box-v1'));
-    if (db.boxes.length || db.customLists.models.length) persist();
+    if (db.boxes.length || db.customLists.models.length) {
+      persist();
+    } else if (!/\bempty=1\b/.test(location.search) && window.PANEL_INVENTORY_BASE_DATA?.boxes?.length) {
+      db = validateData({...emptyState(),...structuredClone(window.PANEL_INVENTORY_BASE_DATA)});
+      persist();
+    }
   } catch (e) { db ||= emptyState(); bootError=e.message; }
 }
 const boxById = id => db.boxes.find(b => b.id === id);
@@ -1494,18 +1522,133 @@ function backupData(archive) {
   const {version,boxes,historyLog,zones,customLists,recent,activeId,nextNumber,order,quarter,quarterArchives}=db;
   return {version,boxes,historyLog,zones,customLists,recent,activeId,nextNumber,order,quarter,quarterArchives};
 }
+// ZIP 중앙 디렉터리의 길이·위치를 사용해 data descriptor가 있는 파일도 읽는다.
+function xlsxArchive(buffer) {
+  const bytes=new Uint8Array(buffer), view=new DataView(bytes.buffer), end=bytes.length;
+  const u16=at=>view.getUint16(at,true),u32=at=>view.getUint32(at,true);
+  const invalid='손상된 XLSX 파일입니다.';
+  let eocd=end-22;
+  const first=Math.max(0,eocd-65535);
+  while (eocd>=first && (u32(eocd)!==0x06054b50 || eocd+22+u16(eocd+20)!==end)) eocd--;
+  check(eocd>=first,invalid);
+  const count=u16(eocd+10), directory=u32(eocd+16), limit=directory+u32(eocd+12);
+  check(!u16(eocd+4) && !u16(eocd+6) && count===u16(eocd+8) && count!==0xffff && limit<=eocd,invalid);
+  const entries=new Map(), decoder=new TextDecoder('utf-8',{fatal:true});
+  for (let n=0,at=directory;n<count;n++) {
+    check(at+46<=limit && u32(at)===0x02014b50,invalid);
+    const len=u16(at+28),next=at+46+len+u16(at+30)+u16(at+32);
+    check(next<=limit,invalid);
+    const path=decoder.decode(bytes.subarray(at+46,at+46+len));
+    check(!entries.has(path),invalid);
+    entries.set(path,{flags:u16(at+8),method:u16(at+10),crc:u32(at+16),
+      packed:u32(at+20),size:u32(at+24),local:u32(at+42)});
+    at=next;
+  }
+  const crcTable=Uint32Array.from({length:256},(_,v)=>{
+    for (let bit=0;bit<8;bit++) v=(v>>>1)^((v&1)?0xedb88320:0);
+    return v;
+  });
+  let remaining=64*1024*1024;
+  async function read(path) {
+    const {flags,method,crc,packed,size,local}=check(entries.get(path),'XLSX에 '+path+' 파일이 없습니다.');
+    check(!(flags&1) && (method===0 || method===8),'암호화되었거나 지원하지 않는 엑셀 압축 방식입니다.');
+    check(local+30<=directory && u32(local)===0x04034b50 && u16(local+8)===method,invalid);
+    const start=local+30+u16(local+26)+u16(local+28);
+    check(start+packed<=directory,invalid);
+    check(size<=remaining,'엑셀 데이터가 너무 큽니다.');
+    remaining-=size;
+    let data=bytes.subarray(start,start+packed);
+    if (method===8) {
+      let inflater;
+      try { inflater=new DecompressionStream('deflate-raw'); }
+      catch { fail('XLSX 압축 해제를 지원하는 최신 브라우저를 사용하세요.'); }
+      const reader=new Blob([data]).stream().pipeThrough(inflater).getReader();
+      data=new Uint8Array(size);
+      let offset=0;
+      for (;;) {
+        const {done,value}=await reader.read();
+        if (done) break;
+        if (offset+value.length>size) { await reader.cancel(); fail(invalid); }
+        data.set(value,offset); offset+=value.length;
+      }
+      check(offset===size,invalid);
+    }
+    let actual=0xffffffff;
+    for (const byte of data) actual=crcTable[(actual^byte)&255]^(actual>>>8);
+    check(data.length===size && (~actual>>>0)===crc,invalid);
+    const text=decoder.decode(data);
+    check(!/<!DOCTYPE/i.test(text),invalid);
+    const doc=new DOMParser().parseFromString(text,'application/xml');
+    check(!doc.getElementsByTagName('parsererror').length,'엑셀 XML을 읽을 수 없습니다. '+path);
+    return doc;
+  }
+  return {read,has:path=>entries.has(path)};
+}
+const elements=(parent,name)=>[...parent.getElementsByTagNameNS('*',name)];
+const INVENTORY_SHEETS=new Set(['재고 상세','박스 현황','박스별 재고 상세','변경 이력']);
+async function parseXlsx(buffer) {
+  const zip=xlsxArchive(buffer);
+  const book=await zip.read('xl/workbook.xml'), rels=await zip.read('xl/_rels/workbook.xml.rels');
+  const paths=new Map();
+  let stringsPath='xl/sharedStrings.xml';
+  for (const rel of elements(rels,'Relationship')) {
+    if (rel.getAttribute('TargetMode')==='External') continue;
+    const target=rel.getAttribute('Target'),type=rel.getAttribute('Type')||'';
+    if (!target || !/\/(worksheet|sharedStrings)$/.test(type)) continue;
+    const url=new URL(target,'https://xlsx.invalid/xl/workbook.xml');
+    check(url.origin==='https://xlsx.invalid','엑셀 시트 경로를 확인하세요.');
+    const path=decodeURIComponent(url.pathname.slice(1));
+    if (type.endsWith('/sharedStrings')) stringsPath=path;
+    else paths.set(rel.getAttribute('Id'),path);
+  }
+  // 서식이 있는 문자열은 본문 run만 연결하고 발음 정보(rPh)는 제외한다.
+  const unescapeText=s=>s.replace(/_x([0-9a-f]{4})_/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16)));
+  const richText=node=>unescapeText(elements(node,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join(''));
+  const strings=zip.has(stringsPath)?elements(await zip.read(stringsPath),'si').map(richText):[];
+  const sheets=new Map();
+  for (const sheet of elements(book,'sheet')) {
+    const name=clean(sheet.getAttribute('name'));
+    if (!INVENTORY_SHEETS.has(name)) continue;
+    const id=[...sheet.attributes].find(a=>a.localName==='id')?.value;
+    const doc=await zip.read(check(paths.get(id),name+' 시트 연결을 확인하세요.'));
+    const rows=[];
+    for (const row of elements(doc,'row')) {
+      const a=[];
+      let col=0;
+      for (const cell of elements(row,'c')) {
+        const ref=cell.getAttribute('r'),type=cell.getAttribute('t');
+        if (ref) {
+          const letters=check(/^([A-Z]{1,3})[1-9]\d*$/i.exec(ref),'엑셀 셀 주소를 확인하세요.')[1];
+          col=0;
+          for (const ch of letters.toUpperCase()) col=col*26+ch.charCodeAt(0)-64;
+          col--;
+        }
+        check(col<16384 && !Object.hasOwn(a,col),'엑셀 열 번호가 올바르지 않습니다.');
+        let value=elements(cell,'v')[0]?.textContent??'';
+        if (type==='s' && value!=='') {
+          check(/^\d+$/.test(value) && +value<strings.length,'엑셀 공용 문자열을 확인하세요.');
+          value=strings[+value];
+        } else if (type==='inlineStr') value=richText(cell);
+        else if (type==='str') value=unescapeText(value);
+        else if (type==='e') fail(name+' '+ref+' 셀의 오류를 확인하세요.');
+        a[col++]=clean(value);
+      }
+      if (a.some(Boolean)) rows.push(a);
+    }
+    sheets.set(name,rows);
+  }
+  return inventoryTables(sheets);
+}
 function parseWorkbook(text) {
   check(!/<!DOCTYPE/i.test(text),'지원하지 않는 엑셀 형식입니다.');
   const doc=new DOMParser().parseFromString(text.replace(/^\uFEFF/,'').trim(),'application/xml');
   check(doc.documentElement.localName==='Workbook' && !doc.getElementsByTagName('parsererror').length,'엑셀 XML 파일을 확인하세요.');
-  const elements=(parent,name)=>[...parent.getElementsByTagNameNS('*',name)];
   const attr=(el,name)=>el.getAttributeNS('urn:schemas-microsoft-com:office:spreadsheet',name) || el.getAttribute('ss:'+name) || el.getAttribute(name);
-  const sheets=new Map(elements(doc,'Worksheet').map(s=>[attr(s,'Name'),s]));
-  function table(name) {
-    const sheet=sheets.get(name);
-    check(sheet,'엑셀에 '+name+' 시트가 없습니다.');
-    const records=[];
-    let headers,declared;
+  const sheets=new Map();
+  for (const sheet of elements(doc,'Worksheet')) {
+    const name=clean(attr(sheet,'Name'));
+    if (!INVENTORY_SHEETS.has(name)) continue;
+    const rows=[];
     for (const r of elements(sheet,'Row')) {
       const a=[];
       let col=0;
@@ -1516,27 +1659,41 @@ function parseWorkbook(text) {
         a[col++]=clean(elements(cell,'Data')[0]?.textContent);
         col+=Number(attr(cell,'MergeAcross') || 0);
       }
-      if (!a.some(Boolean)) continue;
-      if (!headers) { headers=a; continue; }
-      if (a[0]==='총 수량' && !a[1] && !a[2]) {
-        declared=Number(a[headers.indexOf('수량')]); continue;
-      }
-      records.push(Object.fromEntries(Array.from(headers,(h,j)=>[h,a[j]||''])));
+      if (a.some(Boolean)) rows.push(a);
     }
-    check(headers,'열 제목이 없습니다.');
+    sheets.set(name,rows);
+  }
+  return inventoryTables(sheets);
+}
+function inventoryTables(sheets) {
+  function table(name) {
+    const [labels,...rows]=check(sheets.get(name),'엑셀에 '+name+' 시트가 없습니다.');
+    check(labels,'열 제목이 없습니다.');
+    const headers=labels.map(h=>h.replace(/\s+/g,' '));
+    const records=[];
+    let declared;
+    for (const a of rows) {
+      if (/^(총\s*수량|합계|전체\s*합계)$/.test(a[0]) && !a[1] && !a[2]) {
+        const value=a[headers.indexOf('수량')];
+        if (value) declared=Number(value);
+        continue;
+      }
+      records.push(Object.fromEntries(headers.flatMap((h,j)=>h?[[h,a[j]||'']]:[])));
+    }
     return {records,declared,headers};
   }
   const legacy=!sheets.has('박스별 재고 상세');
   const {records,declared,headers}=table(legacy?'재고 상세':'박스별 재고 상세');
-  check(headers.includes('수량') && headers.includes(legacy?'항목명':'모델'),'재고 상세 열을 확인하세요.');
+  check(headers.includes('수량') && (headers.includes('항목명') || headers.includes('모델')),'재고 상세 열을 확인하세요.');
   const boxes=new Map(),historyLog=[];
   if (!legacy) {
     for (const r of table('박스 현황').records) {
       const code=r['박스 코드'];
       check(!boxes.has(norm(code)),'박스 코드가 중복되었습니다.');
-      const b=makeBox(code,r.구역,{location:r['파레트 / 세부 위치'] ?? r['세부 위치'],note:r['박스 메모'],legacyCode:r['이전 번호'],
+      const b=makeBox(code,r.구역||r.보관구역,{location:r['파레트 / 세부 위치'] ?? r['세부 위치'],note:r['박스 메모'],legacyCode:r['이전 번호'],
         id:r['박스 ID']||uid(),createdAt:r['생성 시각']||iso(),updatedAt:r['수정 시각']||iso(),updatedBy:r.작업자||prefs.actor});
-      if (r['이전 박스 번호']) b.legacyBoxNumber=r['이전 박스 번호'];
+      const oldNumber=r['이전 박스 번호'] ?? r['이전 번호']?.match(/-(\d+)$/)?.[1];
+      if (oldNumber) b.legacyBoxNumber=oldNumber;
       boxes.set(norm(code),b);
     }
     if (sheets.has('변경 이력')) for (const r of table('변경 이력').records)
@@ -1547,7 +1704,9 @@ function parseWorkbook(text) {
     check(code,'박스 번호가 비어 있습니다.');
     if (legacy && !boxes.has(norm(code))) boxes.set(norm(code),makeBox(code,'8층',{legacyBoxNumber:code}));
     const b=check(boxes.get(norm(code)),'박스 현황에 없는 코드입니다. '+code);
-    b.items.push(makeItem({model:r.항목명||r.모델,group:r.구분,year:r.연도,week:r.주차,grade:r.등급,category:r['상세 분류'],quantity:r.수량,
+    const zone=r.보관구역||r.구역;
+    check(legacy || !zone || b.zone===zone,code+' 박스의 보관구역이 일치하지 않습니다.');
+    b.items.push(makeItem({model:r.항목명||r.모델,group:r.구분,year:r.연도,week:r.주차,grade:r.등급,category:r['상세 분류']||r.상세분류,quantity:r.수량,
       note:r.비고,id:r['항목 ID'],updatedAt:r['수정 시각'],updatedBy:r.작업자,lastSavedOrder:r['저장 순서']}));
   }
   const values=[...boxes.values()];
@@ -1606,11 +1765,15 @@ function validateData(data) {
   return data;
 }
 function parseImport(text,name) {
+  if (/\.xlsx$/i.test(name)) return parseXlsx(text).then(data=>prepareImport(data,name,false));
   const json=/\.json$/i.test(name);
-  const data=validateData(json?JSON.parse(text.replace(/^\uFEFF/,'')):parseWorkbook(text));
+  return prepareImport(json?JSON.parse(text.replace(/^\uFEFF/,'')):parseWorkbook(text),name,json);
+}
+function prepareImport(input,name,json) {
+  const data=validateData(input);
   check(!json || data.version===2,'v2 백업 파일을 선택하세요.');
   const legacy=!json && data.legacy;
-  const suffix=clean(name.match(/패널_재고_\d{4}-\d\d-\d\d\s+(.+)\.(?:xls|xml)$/i)?.[1]);
+  const suffix=clean(name.match(/패널_재고_\d{4}-\d\d-\d\d\s+(.+)\.(?:xlsx?|xml)$/i)?.[1]);
   const zone=legacy ? suffix || [...db.zones].sort((a,b)=>b.length-a.length).find(z=>name.includes(z)) ||
     name.match(/지하(?:\s*\d+층)?|\d+층/)?.[0] || db.zones[0] : '';
   return {data,legacy,json,zone,name,counts:stats(data.boxes)};
@@ -2607,10 +2770,26 @@ function downloadExcel(archive) {
   const label=archive?.label || db.quarter.current;
   download(`패널_재고_${label}_${today()}.xls`,'\uFEFF'+buildInventoryExcelXml(archive).xml,'application/vnd.ms-excel');
 }
+function loadBaseData() {
+  const base=window.PANEL_INVENTORY_BASE_DATA;
+  check(base?.boxes?.length,'기본 데이터가 없습니다.');
+  const label=base.quarter?.current||'2026-Q3';
+  const boxCount=base.boxes.length;
+  const panelCount=base.boxes.reduce((s,b)=>s+b.items.reduce((a,i)=>a+i.quantity,0),0);
+  if (db.boxes.length && !confirm(`현재 재고를 ${label} 기본 데이터(${boxCount}박스 · ${panelCount.toLocaleString('ko-KR')}개)로 교체할까요?`)) return false;
+  const parsed=parseImport(JSON.stringify(base),`${label}_기본데이터.json`);
+  const result=importData(parsed,{replace:true});
+  if (dialog.open) dialog.close();
+  changeTab(0); resetEntry(); resolveLink();
+  toast(`${label} 기본 데이터(${result.boxes}박스 · ${result.panels.toLocaleString('ko-KR')}개)를 불러왔습니다.`);
+}
 function importModal() {
   let entries=[],readId=0;
-  show('불러오기',`<label id="drop">${icon('upload')}엑셀 또는 JSON 파일 선택 (여러 개 가능) · 끌어놓기
-      <input id="file" type="file" accept=".xls,.xml,.json" multiple></label>
+  const base=window.PANEL_INVENTORY_BASE_DATA;
+  const baseCount=base?.boxes?.length?`${base.boxes.length}박스 · ${base.boxes.reduce((s,b)=>s+b.items.reduce((a,i)=>a+i.quantity,0),0).toLocaleString('ko-KR')}개`:'';
+  const baseBtn=baseCount?`<button type="button" class="soft" data-act="loadBase" style="width:100%">${icon('upload')}${esc(base.quarter?.current||'2026-Q3')} 기본 데이터 바로 불러오기 (${baseCount})</button>`:'';
+  show('불러오기',`${baseBtn}<label id="drop">${icon('upload')}엑셀(.xlsx/.xls) 또는 JSON 파일 선택 (여러 개 가능) · 끌어놓기
+      <input id="file" type="file" accept=".xlsx,.xls,.xml,.json" multiple></label>
       <div class="stack" id="importPreview"></div>
       ${selectField('importMode','가져오기 방식',opt('merge','기존 데이터에 병합(추가)')+opt('replace','전체 교체'))}`,
     '가져오기 실행',()=>{
@@ -2641,15 +2820,20 @@ function importModal() {
     const parsedList=[];
     for (const file of files) {
       try {
-        const raw=await file.text();
+        const raw=await (/\.xlsx$/i.test(file.name)?file.arrayBuffer():file.text());
         if (key!==readId || drop!==$('drop')) return;
-        const parsed=parseImport(raw,file.name);
+        const parsed=await parseImport(raw,file.name);
         parsedList.push({fileName:file.name,parsed,zone:parsed.zone||''});
       } catch (e) {
         parsedList.push({fileName:file.name,parsed:null,zone:'',error:e.message||'파일을 읽지 못했습니다.'});
       }
     }
     if (key!==readId || drop!==$('drop')) return;
+    // 같은 원본 묶음은 파일 선택 순서와 관계없이 구역·이전 번호 순으로 번호를 부여한다.
+    if (parsedList.every(e=>e.parsed?.legacy && /\.xlsx$/i.test(e.fileName))) {
+      parsedList.sort((a,b)=>compareNatural(a.zone,b.zone) || compareNatural(a.fileName,b.fileName));
+      for (const {parsed} of parsedList) parsed.data.boxes.sort(byCode);
+    }
     entries=parsedList;
     const valid=entries.filter(e=>e.parsed);
     const failed=entries.filter(e=>!e.parsed);
@@ -2988,7 +3172,7 @@ function resetDataModal() {
 // Event delegation keeps both copies of the item controls in sync.
 const commands={
   worker:workerModal,sync:syncModal,close:()=>dialog.close(),copy:copyScript,
-  import:importModal,lists:listsModal,clearData:resetDataModal,
+  import:importModal,loadBase:loadBaseData,lists:listsModal,clearData:resetDataModal,
   quarter:quarterModal,manageQuarter:quarterModal,saveQuarter,startQuarter:confirmStartQuarter,finishQuarter:confirmFinishQuarter,
   confirmAudit:id=>confirmAudit(id),emptyAudit:confirmEmptyBox,
   quickPass:id=>{check(!auditDiff(boxById(id)).changed,'수정 내용을 확인하세요.');confirmAudit(id);},
