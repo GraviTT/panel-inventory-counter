@@ -860,7 +860,7 @@ a{color:var(--teal)}
 <dialog id="modal" aria-labelledby="modalTitle"></dialog>
 <div id="toast" role="status" hidden></div>
 <section id="printArea"></section>
-<script src="./q3-base-data.js"></script>
+<script src="./q4-base-data.js"></script>
 <script>
 
 'use strict';
@@ -1053,11 +1053,16 @@ function boxContentsSummary(b) {
 function nextCodeForZone(zone) {
   const z=clean(zone);
   if (z && db?.boxes?.length) {
-    const nums=db.boxes.filter(b=>b.zone===z).map(b=>{
-      const rest=b.code.startsWith(z+'-')?b.code.slice(z.length+1):'';
+    const numOf=b=>{
+      const rest=b.code.startsWith(b.zone+'-')?b.code.slice(b.zone.length+1):'';
       return /^\d+$/.test(rest)?Number(rest):0;
-    }).filter(Boolean);
-    if (nums.length) return `${z}-${String(Math.max(...nums)+1).padStart(2,'0')}`;
+    };
+    const activeNums=db.boxes.filter(b=>total(b)>0).map(numOf).filter(Boolean);
+    const zoneNums=db.boxes.filter(b=>b.zone===z).map(numOf).filter(Boolean);
+    // If active boxes across zones use a single non-overlapping sequence (e.g. 지하 1~123, 8층 124~158), continue globally.
+    if (activeNums.length && new Set(activeNums).size===activeNums.length && new Set(db.boxes.filter(b=>total(b)>0).map(b=>b.zone)).size>1)
+      return `${z}-${String(Math.max(...activeNums)+1).padStart(2,'0')}`;
+    if (zoneNums.length) return `${z}-${String(Math.max(...zoneNums)+1).padStart(2,'0')}`;
   }
   return nextCode();
 }
@@ -1143,30 +1148,21 @@ function persist() {
     throw e;
   }
 }
-function upgradeLegacyQ3Codes() {
-  if (/\bempty=1\b/.test(location.search) || window.PANEL_INVENTORY_BASE_DATA?.boxes?.[0]?.code!=='8층-01') return false;
-  if (db.boxes.length<157) return false;
-  const legacySeed=db.boxes.slice(0,157).every((b,idx)=>{
-    const zone=idx<34?'8층':'지하',num=String(idx<34?idx+1:idx-33);
-    return b.code===codeOf(idx+1) && b.zone===zone && b.legacyBoxNumber===num;
-  });
-  if (!legacySeed) return false;
-  if (db.boxes.length===157 && db.quarter.current==='2026-Q3' && !db.quarter.auditActive && db.historyLog.length<=1) {
-    db = validateData({...emptyState(),...structuredClone(window.PANEL_INVENTORY_BASE_DATA)});
-    persist();
-    return true;
+function upgradeBaseData() {
+  const base=window.PANEL_INVENTORY_BASE_DATA;
+  if (/\bempty=1\b/.test(location.search) || !base?.boxes?.length) return false;
+  // Auto-upgrade untouched old Q3 seed or pre-renumbered Q4 (8층-01..37) directly to finalized Q4 (지하-01..123, 8층-124..158).
+  if (base.quarter?.current==='2026-Q4') {
+    const untouchedQ3=db.quarter.current==='2026-Q3' && !db.quarter.auditActive && db.boxes.length===157 && db.historyLog.length<=1;
+    const preRenumberQ4=db.quarter.current==='2026-Q4' && db.boxes.length===160 && stats(db.boxes).panels===1446 &&
+      !!boxByCode('8층-01') && !!boxByCode('8층-37') && !boxByCode('8층-124');
+    if (untouchedQ3 || preRenumberQ4) {
+      db = validateData({...emptyState(),...structuredClone(base)});
+      persist();
+      return true;
+    }
   }
-  const codeMap=new Map();
-  for (const b of db.boxes.slice(0,157)) {
-    const next=`${b.zone}-${String(b.legacyBoxNumber).padStart(2,'0')}`;
-    if (!boxByCode(next)) { codeMap.set(b.code,next); b.code=next; }
-  }
-  if (!codeMap.size) return false;
-  for (const h of db.historyLog) if (codeMap.has(h.boxCode)) h.boxCode=codeMap.get(h.boxCode);
-  for (const a of db.quarterArchives) for (const b of a.boxes||[]) if (codeMap.has(b.code)) b.code=codeMap.get(b.code);
-  db.nextNumber=Math.max(1,...db.boxes.map(b=>boxNumber(b.code)+1));
-  persist();
-  return true;
+  return false;
 }
 function load() {
   try {
@@ -1182,7 +1178,7 @@ function load() {
           lastRaw=JSON.stringify(db);
           bootError='백업에서 재고를 복구했습니다.';
         }
-        upgradeLegacyQ3Codes();
+        upgradeBaseData();
         return;
       }
     }
@@ -2154,10 +2150,13 @@ function drawStrip() {
 function matchingBoxes() {
   const raw=clean($('jump').value),q=matchKey(raw),num=/^\d+$/.test(raw)?String(Number(raw)):'';
   const curZone=active()?.zone || draftZone || '';
-  const exact=boxByCode(raw) || (curZone && num && boxByCode(`${curZone}-${raw.padStart(2,'0')}`)) || boxByCode(suggested(raw));
+  const numRx=num?new RegExp(`(?:^|[-\\s])0*${num}$`):null;
+  const numMatches=numRx?db.boxes.filter(b=>numRx.test(b.code)):[];
+  const exact=boxByCode(raw) || (curZone && num && boxByCode(`${curZone}-${raw.padStart(2,'0')}`)) ||
+    (numMatches.length===1?numMatches[0]:null) || boxByCode(suggested(raw));
   const rank=b=>{
     if (b===exact) return 3;
-    if (num && (b.legacyBoxNumber===num || new RegExp(`(?:^|[-\\s])0*${num}$`).test(b.code))) return 2;
+    if (num && (numRx.test(b.code) || b.legacyBoxNumber===num)) return 2;
     return [b.code,b.zone,b.location,b.legacyCode].some(x=>matchKey(x).includes(q))?1:0;
   };
   return [...db.boxes].sort(byCode).filter(b=>!q || b===exact ||
@@ -2836,7 +2835,7 @@ function downloadExcel(archive) {
 function loadBaseData() {
   const base=window.PANEL_INVENTORY_BASE_DATA;
   check(base?.boxes?.length,'기본 데이터가 없습니다.');
-  const label=base.quarter?.current||'2026-Q3';
+  const label=base.quarter?.current||'2026-Q4';
   const boxCount=base.boxes.length;
   const panelCount=base.boxes.reduce((s,b)=>s+b.items.reduce((a,i)=>a+i.quantity,0),0);
   if (db.boxes.length && !confirm(`현재 재고를 ${label} 기본 데이터(${boxCount}박스 · ${panelCount.toLocaleString('ko-KR')}개)로 교체할까요?`)) return false;
@@ -2850,7 +2849,7 @@ function importModal() {
   let entries=[],readId=0;
   const base=window.PANEL_INVENTORY_BASE_DATA;
   const baseCount=base?.boxes?.length?`${base.boxes.length}박스 · ${base.boxes.reduce((s,b)=>s+b.items.reduce((a,i)=>a+i.quantity,0),0).toLocaleString('ko-KR')}개`:'';
-  const baseBtn=baseCount?`<button type="button" class="soft" data-act="loadBase" style="width:100%">${icon('upload')}${esc(base.quarter?.current||'2026-Q3')} 기본 데이터 바로 불러오기 (${baseCount})</button>`:'';
+  const baseBtn=baseCount?`<button type="button" class="soft" data-act="loadBase" style="width:100%">${icon('upload')}${esc(base.quarter?.current||'2026-Q4')} 기본 데이터 바로 불러오기 (${baseCount})</button>`:'';
   show('불러오기',`${baseBtn}<label id="drop">${icon('upload')}엑셀(.xlsx/.xls) 또는 JSON 파일 선택 (여러 개 가능) · 끌어놓기
       <input id="file" type="file" accept=".xlsx,.xls,.xml,.json" multiple></label>
       <div class="stack" id="importPreview"></div>
