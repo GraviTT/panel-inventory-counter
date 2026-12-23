@@ -112,7 +112,7 @@ main.frame{margin-block:16px 52px}
 .stepTitle{font-size:14px;font-weight:750;color:var(--ink);letter-spacing:-.25px;flex:none;gap:7px}
 .stepTitle svg{color:var(--teal);width:18px;height:18px}
 .stepValue{margin-left:auto;font-size:13px;font-weight:500;color:#54657c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;max-width:58%}
-.stepValue.empty{color:#64748b;font-weight:450}
+.stepValue.unset{color:#64748b;font-weight:450}
 .stepChev{width:16px;height:16px;color:#94a3b8;flex:none;transition:transform .14s}
 .step.open .stepHead{background:#f7fbfb}
 .step.open .stepChev{transform:rotate(180deg);color:var(--teal)}
@@ -2244,15 +2244,15 @@ const STEP_ORDER=['model','symptom','year','grade','qty'];
 let openStep='symptom',guidedMode=true,view='work',applyGuardUntil=0;
 const touchedSteps=new Set();
 function drawStepSummaries() {
-  const set=(id,text,empty=false)=>{
+  const set=(id,text,unset=false)=>{
     const el=$('sum-'+id);
     if (!el) return;
     el.textContent=text;
-    el.classList.toggle('empty',empty);
+    el.classList.toggle('unset',unset);
   };
   const qRaw=clean(draft.quantity);
   set('model',draft.model||'미선택',!draft.model);
-  set('symptom',draft.category?`${draft.category} · ${groupName(draft.group)}`:'미선택',!draft.category);
+  set('symptom',draft.category?(draft.category===draft.group?draft.category:`${draft.category} · ${groupName(draft.group)}`):'미선택',!draft.category);
   set('year',productionDate(draft)||'연도 없음',!productionDate(draft));
   set('grade',draft.grade==='없음'?'등급 없음':draft.grade+'등급',draft.grade==='없음');
   set('qty',qRaw?`${qRaw}개${draft.note?' · '+draft.note:''}`:'수량 입력',!qRaw);
