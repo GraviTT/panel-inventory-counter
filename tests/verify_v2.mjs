@@ -1445,7 +1445,7 @@ describe('v2.2 분기 이식 · 실사',()=>{
   });
 });
 
-const q4Dir=join(directory,'2026 4분기');
+const q4Dir=process.env.PANEL_Q4_DIR || join(directory,'2026 4분기');
 const q4WorkbookPath=join(q4Dir,'2026년_4분기_패널_재고_통합정리.xlsx');
 const q4SnapshotPath=join(q4Dir,'2026-Q4_앱불러오기용.json');
 const q4Counts={boxes:160,rows:430,panels:1446,mixed:29};
@@ -1528,29 +1528,263 @@ test('신규 접속 시 2026-Q4 기본 베이스 데이터(160박스·1,446개, 
   assert.deepEqual(counts(restored.boxes),q4Counts);
 });
 
-test('2026-Q4 통합 정리 엑셀(6시트·1~158번) XML·수식 검증 및 앱 복원 일치',async t=>{
+const q4Range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const q4Cols='L M N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG AH AI AJ'.split(' ');
+
+// inspectXlsx already parses every XML/relationship in Chromium and verifies ZIP CRCs.
+// Check the native Excel structures, including the VML part and actual <v> presence.
+async function checkQ4Package(page,sheets) {
+  const Zip=dependency('jszip');
+  const [original,actual]=await Promise.all([reference,q4WorkbookPath].map(p=>Zip.loadAsync(readFileSync(p))));
+  const files=zip=>Object.keys(zip.files).filter(p=>!zip.files[p].dir).sort();
+  assert.deepEqual(files(actual),files(original));
+  const get=(zip,path)=>zip.file(path).async('string');
+  for (const path of files(original)) {
+    if (/^xl\/(worksheets\/sheet[123]\.xml|sharedStrings\.xml|calcChain\.xml|comments1\.xml|drawings\/vmlDrawing1\.vml)$/.test(path)) continue;
+    assert.ok((await original.file(path).async('nodebuffer')).equals(await actual.file(path).async('nodebuffer')),path);
+  }
+  const {xml2js}=dependency('xml-js');
+  const parse=text=>xml2js(text,{compact:true,attributesKey:'a',textKey:'text'});
+  const sst=parse(await get(actual,'xl/sharedStrings.xml')).sst;
+  assert.equal(sst.si.length,+sst.a.uniqueCount);
+  const ids=[];
+  for (const [i,sheet] of sheets.entries()) {
+    const path='xl/worksheets/sheet'+(i+1)+'.xml';
+    const source=parse(await get(original,path)).worksheet,doc=parse(await get(actual,path)).worksheet;
+    for (const key of ['sheetViews','sheetFormatPr','cols','pageMargins','phoneticPr','legacyDrawing'])
+      assert.deepEqual(doc[key],source[key],sheet.name+' '+key);
+    assert.equal(doc.dimension.a.ref,['B2:AM201','B2:G86','B2:G350'][i]);
+    sheet.merges=[doc.mergeCells.mergeCell].flat().map(m=>m.a.ref).sort();
+    assert.equal(sheet.merges.length,+doc.mergeCells.a.count);
+    sheet.styles={};
+    for (const [j,row] of doc.sheetData.row.entries()) {
+      assert.equal(+row.a.r,j+2);
+      assert.equal(row.a.ht,i===0 && j+2<=77?'16.5':'21.95');
+      for (const cell of row.c) {
+        const {r,t,s}=cell.a;
+        assert.ok(!Object.hasOwn(sheet.styles,r),r);
+        assert.equal(Number(r.match(/\d+$/)[0]),j+2,r);
+        sheet.styles[r]=Number(s);
+        if (t==='s') {
+          assert.match(cell.v.text,/^\d+$/,r);
+          assert.ok(+cell.v.text<sst.si.length,r);
+          ids.push(+cell.v.text);
+        }
+        if (cell.f) {
+          assert.ok(cell.f.text && !cell.f.a && cell.v && !Array.isArray(cell.v),r);
+          const isText=/^(_xlfn\.XLOOKUP|")/.test(cell.f.text);
+          assert.equal(t??'n',isText?'str':'n',r);
+          if (isText) assert.equal(sheet.cells[r]??'',cell.v.text??'',r);
+          else assert.match(cell.v.text,/^\d+$/,r);
+        }
+      }
+    }
+    if (!i) {
+      assert.equal(doc.autoFilter.a.ref,'G3:J201');
+      assert.equal(doc.legacyDrawing.a['r:id'],'rId1');
+      assert.deepEqual(doc.conditionalFormatting.map(f=>f.cfRule),source.conditionalFormatting.map(f=>f.cfRule));
+      assert.equal(doc.conditionalFormatting[1].a.sqref,'Y4:Y14 Y19:Y77');
+    } else {
+      assert.deepEqual(sheet.merges,['B2:E2']);
+      assert.deepEqual(sheet.formulas,{});
+      assert.equal(sheet.filter,undefined);
+    }
+  }
+  assert.equal(ids.length,+sst.a.count);
+  assert.equal(new Set(ids).size,sst.si.length);
+  const chain=parse(await get(actual,'xl/calcChain.xml')).calcChain.c;
+  assert.ok(chain.every(c=>c.a.i==='1'));
+  assert.deepEqual(chain.map(c=>c.a.r).sort(),Object.keys(sheets[0].formulas).sort());
+  const comments=await get(actual,'xl/comments1.xml');
+  assert.equal(comments,(await get(original,'xl/comments1.xml')).replace('ref="Y43"','ref="Y44"'));
+  assert.match(await page.evaluate(text=>new DOMParser().parseFromString(text,'application/xml')
+    .getElementsByTagNameNS('*','comment')[0].textContent,comments),/바코드 없음$/);
+  const vml=await get(actual,'xl/drawings/vmlDrawing1.vml');
+  assert.deepEqual(await page.evaluate(text=>{
+    const doc=new DOMParser().parseFromString(text,'application/xml');
+    const tag=name=>doc.getElementsByTagNameNS('urn:schemas-microsoft-com:office:excel',name)[0];
+    return [!!doc.querySelector('parsererror'),tag('ClientData').getAttribute('ObjectType'),+tag('Row').textContent,
+      +tag('Column').textContent,tag('Anchor').textContent.split(',').map(Number)];
+  },vml),[false,'Note',43,24,[16,17,42,12,17,64,46,3]]);
+  assert.match(vml,/margin-top:699\.75pt/);
+  assert.doesNotMatch(vml,/#(?:REF!|NAME\?|VALUE!|DIV\/0!|N\/A)/i);
+}
+
+function checkQ4Base(base,expected) {
+  const fields=['B','C','D','E'];
+  assert.equal(base.rows,expected.length+2);
+  assert.equal(base.cells.B2,base.name);
+  assert.deepEqual(fields.map(c=>base.cells[c+3]),['박스 번호','모델명','상세분류','수량']);
+  assert.equal(Object.keys(base.cells).length,5+expected.length*4);
+  for (const [i,row] of expected.entries()) {
+    assert.deepEqual(fields.map(c=>base.cells[c+(i+4)]),row,base.name+' '+(i+4));
+    assert.deepEqual(fields.map(c=>base.styles[c+(i+4)]),[3,4,4,5]);
+  }
+  for (const c of fields) assert.deepEqual([base.styles[c+2],base.styles[c+3]],[8,2]);
+}
+
+function checkQ4Zone({main,base,ref,boxes,app,expectedMerges,formula},top) {
+  const zone=top?'8층':'지하',total=top?371:1075;
+  const [modelCol,groupCol,detailCol,qtyCol]=top?'BCDE':'GHIJ';
+  const title=top?2:17,header=title+1,totals=title+3,first=totals+1,end=top?14:77;
+  const detailEnd=top?32:201,baseEnd=top?86:350;
+  const models=top?[...q4Range(6,13).map(r=>ref['M'+r]),'M215HAN01.2']
+    :[...q4Range(20,75).map(r=>ref['M'+r]),'P270HVN01.0'];
+  const zoneBoxes=boxes.filter(b=>b.zone===zone && b.items.length)
+    .sort((a,b)=>Number(a.code.split('-')[1])-Number(b.code.split('-')[1]));
+  assert.deepEqual(zoneBoxes.map(b=>b.code),q4Range(top?124:1,top?158:123).map(n=>zone+'-'+String(n).padStart(2,'0')));
+  const lines=zoneBoxes.flatMap(b=>b.items.map(i=>[Number(b.code.split('-')[1]),i.model,i.category,i.quantity]));
+  checkQ4Base(base,lines);
+  const baseRows=q4Range(4,baseEnd),data=base.cells;
+  assert.equal(sum(baseRows.map(n=>data['E'+n])),total);
+  assert.deepEqual(new Set(lines.map(line=>line[1])),new Set(models));
+  const {cells:v,styles}=main;
+  assert.deepEqual([v[modelCol+2],v['M'+title]],[zone+' 재고',zone+' 재고']);
+  const left=[modelCol,groupCol,detailCol,qtyCol];
+  assert.deepEqual(left.map(c=>v[c+3]),['모델명','구분','상세분류','수량']);
+  for (const c of left) assert.deepEqual([styles[c+2],styles[c+3]],[9,2]);
+
+  // These are indices in the app's existing sortingValues(), not generator mappings.
+  const indices=top?[7,8,10,14,16,19,22,23,24,25,26,27,28]
+    :[6,7,8,10,11,12,13,14,15,16,17,19,20,21,22,23,24,25,26,27,28,30];
+  const cols=q4Cols.slice(3,3+indices.length);
+  const fixed=top?['품목코드','모델','현재 수량','불량화소\nSpecOut','B존 불량화소']
+    :['품목코드','모델','현재 수량','양품','불량화소\nSpecOut','B존 불량화소'];
+  fixed.forEach((label,i)=>{
+    const c=q4Cols[i];
+    assert.equal(v[c+header],label);
+    expectedMerges.push(c+header+':'+c+(i?header+1:totals));
+    for (const r of q4Range(header,i?header+1:totals)) {
+      const wrap=r===header && label.includes('\n');
+      assert.equal(styles[c+r],c==='O'?(wrap?24:25):(wrap?18:17),c+r);
+      if (r>header) assert.equal(v[c+r],undefined);
+    }
+  });
+  for (const [i,index] of indices.entries()) {
+    if (index<10) continue;
+    const c=cols[i],label=top && index===28?'나사 홀 없음':[17,30].includes(index)?'기타':columns[index];
+    assert.equal(v[c+(header+1)],label);
+    assert.deepEqual([styles[c+header],styles[c+(header+1)]],[15,16]);
+  }
+  assert.equal(v['M'+totals],'총 수량');
+  assert.equal(styles['M'+totals],19);
+  let row=4;
+  const used=[];
+  for (const [i,model] of models.entries()) {
+    const r=i+first,start=row;
+    const categories=[...new Set(lines.filter(line=>line[1]===model).map(line=>line[2]))];
+    if (categories.length>1) expectedMerges.push(modelCol+start+':'+modelCol+(start+categories.length-1));
+    const sources=new Map();
+    for (const category of categories) {
+      const index=columns.indexOf(app.buckets[JSON.stringify([zone,model,category])]);
+      assert.ok(indices.includes(index),model+' '+category);
+      const group=/^(양품$|기타$|불량화소)/.test(category)?undefined:index<18?'불량':'폐기';
+      assert.deepEqual(left.slice(0,3).map(c=>v[c+row]),[row===start?model:undefined,group,category],zone+' '+row);
+      assert.deepEqual(left.map(c=>styles[c+row]),[categories.length>1?7:1,1,1,10]);
+      const range=c=>`'${base.name}'!$${c}$4:$${c}$${baseEnd}`;
+      const expression=`SUMIFS(${range('E')},${range('C')},$${modelCol}$${start},${range('D')},${detailCol}${row})`;
+      const hits=baseRows.filter(n=>data['C'+n]===v[modelCol+start] && data['D'+n]===v[detailCol+row]);
+      assert.ok(hits.length,qtyCol+row);
+      formula(qtyCol+row,expression,sum(hits.map(n=>data['E'+n])));
+      if (!sources.has(index)) sources.set(index,[]);
+      sources.get(index).push(row++);
+    }
+
+    assert.equal(v['M'+r],model);
+    assert.deepEqual(['L','M','N'].map(c=>styles[c+r]),[29,21,22]);
+    const originalRow=q4Range(2,85).find(n=>ref['AM'+n]===model);
+    const blankKey=originalRow!==undefined && !ref['AL'+originalRow];
+    const lookup=blankKey?'$AM$86:$AM$102,$AL$86:$AL$102':'$AM:$AM,$AL:$AL';
+    const match=q4Range(blankKey?86:2,102).find(n=>v['AM'+n]===v['M'+r]);
+    const sku=match===undefined?'':v['AL'+match];
+    assert.equal(sku,app.skus[model],model);
+    if (r!==end) assert.equal(sku,ref['L'+(top?r:r-1)]??'',model);
+    formula('L'+r,`_xlfn.XLOOKUP(M${r},${lookup},"")`,sku);
+
+    const sorted=app.rows.filter(line=>line[0]===zone && line[3]===model);
+    assert.ok(sorted.length,model);
+    for (const [j,index] of indices.entries()) {
+      const address=cols[j]+r,refs=sources.get(index)??[];
+      assert.equal(styles[address],r===first?(j?23:27):(j?14:28),address);
+      const expression=refs.length?'SUM('+refs.map(n=>'$'+qtyCol+'$'+n).join(',')+')':'0';
+      formula(address,expression,sum(refs.map(n=>v[qtyCol+n])));
+      assert.equal(v[address],sum(sorted.map(line=>line[index])),zone+' '+model+' '+columns[index]);
+      used.push(...refs);
+    }
+    formula('N'+r,`SUM(O${r}:${cols.at(-1)}${r})`,sum(cols.map(c=>v[c+r])));
+    assert.equal(v['N'+r],sum(sorted.map(line=>line[5])),zone+' '+model);
+  }
+  assert.equal(row,detailEnd+1);
+  assert.deepEqual(used.sort((a,b)=>a-b),q4Range(4,detailEnd));
+  assert.equal(sum(used.map(r=>v[qtyCol+r])),total);
+  for (const c of ['N',...cols]) {
+    assert.equal(styles[c+totals],c==='O'?26:20);
+    formula(c+totals,`SUM(${c}${first}:${c}${end})`,sum(q4Range(first,end).map(r=>v[c+r])));
+  }
+  assert.equal(v['N'+totals],total);
+  const groups=top?[['불량','Q','S'],['폐기','T','AA']]:[['불량','R','Y'],['폐기','Z','AJ']];
+  for (const [label,from,to] of groups) {
+    expectedMerges.push(from+header+':'+to+header);
+    const prefix=label+' 총 수량 : ',groupCols=cols.slice(cols.indexOf(from),cols.indexOf(to)+1);
+    formula(from+header,`"${prefix}"&SUM(${from}${totals}:${to}${totals})`,prefix+sum(groupCols.map(c=>v[c+totals])));
+    for (const c of groupCols.slice(1)) assert.equal(v[c+header],undefined);
+  }
+}
+
+test('2026-Q4 통합 정리 엑셀(3시트·1~158번) 서식·수식·저장값·분류 전수 대조 및 JSON 복원',async t=>{
   const page=await openApp(t);
-  const sheets=await inspectXlsx(page,q4WorkbookPath);
-  assert.deepEqual(sheets.map(s=>s.name),['요약 대시보드','Sorting LCD 집계표','박스 현황','박스별 재고 상세','모델별 합계','3분기 대비 변동 내역']);
-  const [dash,lcd,boxes,lines,models,diff]=sheets;
-  assert.equal(dash.cells.A1,'2026년 4분기 패널 재고 통합 정리');
-  assert.deepEqual([dash.cells.B8,dash.cells.C8,dash.cells.E8],[160,29,1446]);
-  assert.deepEqual([dash.cells.B14,dash.cells.C14,dash.cells.D14,dash.cells.E14,dash.cells.F14,dash.cells.H14],[220,539,145,156,386,1446]);
-  assert.equal(boxes.cells.A2,'지하-01');
-  assert.equal(boxes.cells.A124,'지하-123');
-  assert.equal(boxes.cells.A125,'8층-124');
-  assert.equal(boxes.cells.A159,'8층-158');
-  assert.equal(boxes.cells.A160,'8층-30');
-  assert.equal(boxes.cells.A161,'8층-33');
-  assert.equal(lines.cells.K432,1446);
-  assert.equal(models.cells['G'+models.rows],1446);
-  assert.equal(diff.cells.G20,-10);
-  const {preview}=await upload(page,q4WorkbookPath);
+  const snapshot=JSON.parse(readFileSync(q4SnapshotPath,'utf8'));
+  assert.equal(snapshot.quarter.current,'2026-Q4');
+  assert.deepEqual(counts(snapshot.boxes),q4Counts);
+  assert.deepEqual(snapshot.boxes.filter(b=>!b.items.length).map(b=>b.code),['8층-30','8층-33']);
+  const {preview}=await upload(page,q4SnapshotPath);
   assert.match(preview,/160박스 · 430행 · 1446개 · 혼합 29박스/);
   const imported=await state(page);
-  const snapshot=JSON.parse(readFileSync(q4SnapshotPath,'utf8'));
   assert.deepEqual(counts(imported.boxes),q4Counts);
   assert.deepEqual(inventoryLines(imported.boxes),inventoryLines(snapshot.boxes));
+  const app=await page.evaluate(boxes=>{
+    const buckets={},skus={};
+    for (const box of boxes) for (const item of box.items) {
+      buckets[JSON.stringify([box.zone,item.model,item.category])]=bucketOf(item);
+      skus[item.model]=MODEL_CATALOG.get(modelKey(item.model))?.codes.default;
+    }
+    return {rows:sortingRows(boxes).map(sortingValues),buckets,skus};
+  },snapshot.boxes);
+  app.rows.forEach(checkRow);
+  assert.deepEqual([6,7,8,9,18,5].map(i=>sum(app.rows.map(row=>row[i]))),[220,539,145,156,386,1446]);
+  const sheets=await inspectXlsx(page,q4WorkbookPath);
+  assert.deepEqual(sheets.map(s=>s.name),['재고 목록','8층 기초자료','지하 기초자료']);
+  await checkQ4Package(page,sheets);
+  const [main,upper,lower]=sheets,[{cells:ref}]=await inspectXlsx(page,reference);
+  const v=main.cells;
+  assert.deepEqual([main.filter,main.rows],['G3:J201',200]);
+  for (const r of q4Range(2,85)) for (const c of ['AL','AM']) {
+    assert.equal(v[c+r],ref[c+r],c+r);
+    assert.equal(main.styles[c+r],29);
+  }
+  const supplement=new Set();
+  for (const r of q4Range(86,102)) {
+    const model=v['AM'+r],sku=v['AL'+r];
+    assert.ok(sku && !supplement.has(model),model);
+    assert.equal(sku,app.skus[model],model);
+    assert.ok(!q4Range(2,85).some(n=>ref['AM'+n]===model && ref['AL'+n]),model);
+    supplement.add(model);
+  }
+  const expectedMerges=[],checked=new Set();
+  function formula(address,expression,result) {
+    assert.ok(!checked.has(address),address);
+    checked.add(address);
+    assert.equal(main.formulas[address],expression,address);
+    assert.equal(v[address]??'',result,address+' 저장값');
+  }
+  for (const base of [upper,lower])
+    checkQ4Zone({main,base,ref,boxes:snapshot.boxes,app,expectedMerges,formula},base===upper);
+  assert.deepEqual(checked,new Set(Object.keys(main.formulas)));
+  assert.deepEqual(main.merges,expectedMerges.sort());
+  for (const r of [15,16]) for (const c of q4Cols) assert.equal(v[c+r],undefined);
+  assert.deepEqual([v.M44,v.Y44,v.M37,v.AI37,v.M77],['G150XTN03.5',1,'LM238WF1-SLK1',3,'P270HVN01.0']);
+  assert.deepEqual([v.O20,v.O5+v.P20,v.P5+v.Q20,v.N5+v.N20],[220,539,145,1446]);
+  assert.deepEqual([v.Q3,v.T3,v.R18,v.Z18],['불량 총 수량 : 21','폐기 총 수량 : 19','불량 총 수량 : 135','폐기 총 수량 : 367']);
 });
 
 test('v2.4 · 작업/전체목록 페이지 분리 및 QR(?box=...) 접속 시 즉시 박스·내용물 표시',async t=>{
