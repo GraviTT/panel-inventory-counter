@@ -184,6 +184,7 @@ describe('실제 바탕화면 .xls 두 파일',()=>{
       [33,270,156,66,39,5,1,3,4,7,6,1,109,5,5,26,26,17,10,10,1,7,1,0,1]);
   });
   test('화면과 엑셀 전체 셀 일치, 구역 필터, 접기, 모바일 가로 스크롤',async()=>{
+    await action(page,'view','list');
     await action(page,'tab','2');
     const expected=matrix.map(row=>row.map(String));
     assert.deepEqual(await previewRows(page),expected);
@@ -331,36 +332,61 @@ test('음성 입력 14주차, 14주, W14, 주차 생략, 연도 없는 라벨, �
   assert.equal((await state(page)).boxes.length,0);
 });
 
-test('한 화면 입력, 선택 주차, 수정·병합, 파레트, 엑셀과 JSON 복원',async t=>{
+test('단계별 아코디언 입력, 반영 후 유지·전체 접힘, 선택 주차, 수정·병합, 파레트, 엑셀과 JSON 복원',async t=>{
   const page=await openApp(t);
   assert.deepEqual((await state(page)).zones,zones);
-  for (const id of ['modelQuery','group','years','grades','symptoms','qtyEdit'])
-    assert.ok(await page.locator('#'+id).isVisible(),id);
-  assert.deepEqual(await page.locator('#quickNotes button').allInnerTexts(),
-    ['라벨교체품','제거불가','보호필름X','1 No Label','재검수 필요']);
+  // Initially only symptom step is expanded; others are collapsed with right-side muted summaries.
+  assert.equal(await page.locator('#picker .step.open').count(),1);
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'symptom');
+  assert.equal(await page.locator('#sum-model').innerText(),'미선택');
+  assert.equal(await page.locator('#sum-year').innerText(),'연도 없음');
+  assert.equal(await page.locator('#sum-grade').innerText(),'등급 없음');
+  assert.equal(await page.locator('#sum-qty').innerText(),'1개');
+  assert.equal(await page.locator('#listView').isHidden(),true);
   const shelf=page.getByLabel('파레트 / 세부 위치',{exact:true});
   assert.equal(await shelf.getAttribute('placeholder'),'파레트 / 위치');
   await shelf.fill('P-1 파레트');
   await shelf.press('Enter');
+  // Guided flow: pick model -> auto-opens symptom -> pick symptom -> auto-opens year -> pick year -> auto-opens grade -> pick grade -> auto-opens qty.
+  await action(page,'step','model');
   await action(page,'model',sample.model);
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'symptom');
+  assert.equal(await page.locator('#sum-model').innerText(),sample.model);
   await page.selectOption('#group','불량');
+  await action(page,'symptom','이물');
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'year');
   assert.equal(await page.locator('#weekInput').inputValue(),'');
   await page.fill('#weekInput','4');
   await action(page,'clearWeek');
-  await action(page,'year','25');
   await page.fill('#weekInput','54');
+  await action(page,'year','25');
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'grade');
   await action(page,'grade','Z');
   assert.match(await page.locator('#toast').innerText(),/주차/);
+  await action(page,'step','year');
   await page.fill('#weekInput','14');
+  await action(page,'step','grade');
   await action(page,'grade','Z');
-  await action(page,'symptom','이물');
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'qty');
+  assert.deepEqual(await page.locator('#quickNotes button').allInnerTexts(),
+    ['라벨교체품','제거불가','보호필름X','1 No Label','재검수 필요']);
   assert.match(await page.locator('#live').innerText(),/25년 14주 · Z등급/);
   await action(page,'quantity','3');
   await action(page,'apply');
-  assert.equal(await page.locator('#weekInput').inputValue(),'');
-  await page.fill('#weekInput','5');
+  // After apply: NO auto-reset and ALL steps collapse cleanly!
+  assert.equal(await page.locator('#picker .step.open').count(),0);
+  assert.equal(await page.locator('#sum-model').innerText(),sample.model);
+  assert.equal(await page.locator('#sum-symptom').innerText(),'이물 · 불량');
+  assert.equal(await page.locator('#sum-year').innerText(),'25년 14주');
+  assert.equal(await page.locator('#sum-grade').innerText(),'Z등급');
+  assert.equal(await page.locator('#sum-qty').innerText(),'3개');
+  // User edits only the needed steps (clear week + qty 1) and applies again.
+  await action(page,'step','year');
   await action(page,'clearWeek');
+  await action(page,'step','qty');
+  await action(page,'quantity','1');
   await action(page,'apply');
+  assert.equal(await page.locator('#picker .step.open').count(),0);
   const labels=await page.locator('#previewList .meta small').allInnerTexts();
   assert.deepEqual(labels,['25년 · Z등급','25년 14주 · Z등급']);
   const {boxes}=await state(page);
@@ -807,6 +833,7 @@ test('v2.3 · 3분기 원본 XLSX 동시 업로드, 기초자료·품목표·화
   }
   const report=await exported(page),matrix=report.sheets['Sorting LCD'];
   assert.deepEqual(report.imported.boxes,boxes);
+  await action(page,'view','list');
   await action(page,'tab','2');
   assert.deepEqual(await previewRows(page),matrix.map(row=>row.map(String)));
   assert.deepEqual(await page.evaluate(()=>panelInventoryCounter.getSortingRows().map(sortingValues)),matrix.slice(1));
@@ -983,6 +1010,7 @@ async function changeAmount(page,value) {
   await amount.press('Enter');
 }
 async function checkScope(page,boxes,panels) {
+  await action(page,'view','list');
   assert.deepEqual(await page.locator('#metrics .metricValue strong').allTextContents(),[String(boxes),String(panels)]);
   await action(page,'tab','1');
   assert.equal(sum((await page.locator('#results .count').allTextContents()).map(s=>s.match(/\d+/)[0])),panels);
@@ -1000,6 +1028,7 @@ async function checkScope(page,boxes,panels) {
   assert.equal(counts(report.imported.boxes).panels,panels);
   for (const [sheet,index] of [['박스 현황',6],['박스별 재고 상세',9],['모델별 합계',6],['Sorting LCD',5]])
     assert.equal(sum(report.sheets[sheet].slice(1).map(r=>r[index])),panels,sheet);
+  await action(page,'view','work');
   return report;
 }
 
@@ -1192,11 +1221,14 @@ describe('v2.2 분기 이식 · 실사',()=>{
   test('목록 상태 필터·빠른 통과와 같은 구역 우선 이동',async t=>{
     const page=await during(t);
     await page.selectOption('#zone','지하');
+    await action(page,'view','list');
     await action(page,'filterAudit','changed');
     assert.equal(await page.locator('[data-card]').count(),1);
     assert.equal(await page.locator('[data-act=quickPass]').count(),0);
+    await action(page,'view','work');
     await action(page,'confirmAudit');
     assert.equal((await activeBox(page)).code,'지하-01');
+    await action(page,'view','list');
     await action(page,'filterAudit','pending');
     assert.equal(await page.locator('[data-card]').count(),70);
     await action(page,'quickPass',q4.boxes[1].id);
@@ -1205,6 +1237,7 @@ describe('v2.2 분기 이식 · 실사',()=>{
     assert.deepEqual(await page.locator('.auditBadge').allTextContents(),['수정 0','통과']);
     await page.locator('#auditBanner [data-act=nextPending]').click();
     assert.equal((await activeBox(page)).code,'8층-04');
+    await action(page,'view','list');
     await action(page,'filterAudit','');
     assert.equal(await page.locator('[data-card]').count(),71);
   });
@@ -1393,10 +1426,14 @@ describe('v2.2 분기 이식 · 실사',()=>{
         });
         assert.deepEqual(info,{overflow:false,clipped:[],worker:'기본 작업자',sameRow:true,row2:width<=780,modalFits:true},width+'px');
       };
+      await action(page,'view','work');
+      await checkLayout();
+      await action(page,'view','list');
       for (const tab of ['0','1','2','3']) {
         await action(page,'tab',tab);
         await checkLayout();
       }
+      await action(page,'view','work');
       await action(page,'quarter');
       await checkLayout();
       await page.locator('#modal .modalFoot [data-act=close]').click();
@@ -1514,4 +1551,64 @@ test('2026-Q4 통합 정리 엑셀(6시트·1~158번) XML·수식 검증 및 앱
   const snapshot=JSON.parse(readFileSync(q4SnapshotPath,'utf8'));
   assert.deepEqual(counts(imported.boxes),q4Counts);
   assert.deepEqual(inventoryLines(imported.boxes),inventoryLines(snapshot.boxes));
+});
+
+test('v2.4 · 작업/전체목록 페이지 분리 및 QR(?box=...) 접속 시 즉시 박스·내용물 표시',async t=>{
+  const page=await openApp(t,{},{withBase:true});
+  // Page separation: default work page hides full list; list page hides workbench.
+  assert.equal(await page.locator('#workbench').isVisible(),true);
+  assert.equal(await page.locator('#listView').isHidden(),true);
+  await action(page,'view','list');
+  assert.equal(await page.locator('#workbench').isHidden(),true);
+  assert.equal(await page.locator('#listView').isVisible(),true);
+  assert.equal(await page.locator('[data-card]').count(),160);
+  // Clicking '입력' on a box card switches straight back to work page with that box active.
+  await page.locator('[data-card] [data-act="select"]').first().click();
+  assert.equal(await page.locator('#workbench').isVisible(),true);
+  assert.equal(await page.locator('#listView').isHidden(),true);
+
+  // QR scan landing (?box=8층-124 and legacy ?box=8층-1) on mobile 390px immediately shows box & all items.
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(appURL.href+'?box='+encodeURIComponent('8층-124'),{waitUntil:'load'});
+  assert.equal((await activeBox(page)).code,'8층-124');
+  assert.equal(await page.locator('#workbench').isVisible(),true);
+  assert.equal(await page.locator('#listView').isHidden(),true);
+  assert.equal(await page.locator('#picker .step.open').count(),0);
+  assert.equal(await page.locator('#preview').evaluate(el=>el.classList.contains('expanded')),true);
+  assert.equal(await page.locator('#previewList .item').count(),9);
+  assert.equal(await page.locator('#previewList .item').first().isVisible(),true);
+
+  // Legacy QR code (?box=8층-1) also resolves cleanly to 8층-124!
+  await page.goto(appURL.href+'?box='+encodeURIComponent('8층-1'),{waitUntil:'load'});
+  assert.equal((await activeBox(page)).code,'8층-124');
+  assert.equal(await page.locator('#previewList .item').count(),9);
+
+  // Unknown QR (?box=지하-999) warns user and opens box search instead of silently acting on wrong box.
+  await page.goto(appURL.href+'?box='+encodeURIComponent('지하-999'),{waitUntil:'load'});
+  assert.equal(await page.locator('#boxMenu').isVisible(),true);
+  assert.equal(await page.locator('#jump').inputValue(),'지하-999');
+  assert.match(await page.locator('#toast').innerText(),/지하-999.*찾을 수 없습니다/);
+
+  // Guided flow starting from initial symptom auto-prompts missing model after grade instead of dead-ending.
+  await page.goto(appURL.href+'?empty=1',{waitUntil:'load'});
+  await action(page,'symptom','이물');
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'year');
+  await action(page,'year','26');
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'grade');
+  await action(page,'grade','Z');
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'model');
+  await action(page,'model',sample.model);
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'qty');
+
+  // Validation error in a closed step opens that step visibly.
+  await page.fill('#qtyEdit','');
+  assert.equal(await page.locator('#sum-qty').innerText(),'수량 입력');
+  await action(page,'step','qty'); // close qty
+  assert.equal(await page.locator('#picker .step.open').count(),0);
+  await action(page,'apply');
+  assert.equal(await page.locator('#picker .step.open').getAttribute('data-step'),'qty');
+
+  // QR generated URL points to live HTTPS site when opened from file://.
+  const qrHref=await page.evaluate(()=>qrUrlForBox({code:'8층-124'}));
+  assert.equal(qrHref,'https://gravitt.github.io/panel-inventory-counter/?box='+encodeURIComponent('8층-124'));
 });

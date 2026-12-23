@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F172A">
-<title>패널 재고 관리 v2.3</title>
+<title>패널 재고 관리 v2.4</title>
 <style>
 :root{
   --navy:#0f172a;--ink:#16243a;--muted:#52647b;--line:#e2e8f0;--soft:#f1f5f9;
@@ -78,7 +78,12 @@ main.frame{margin-block:16px 52px}
 .joined>:last-child{border-radius:0 8px 8px 0}
 .tag{font-size:12px;font-weight:700;line-height:1.25;padding:5px 8px;border-radius:6px;color:#435570;background:#edf2f8}
 .tag.teal,.teal{color:#05615b;background:var(--mint)}
-#workbench{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,.9fr);gap:16px}
+#pageNav{gap:6px;margin-bottom:12px;background:#e6edf5;padding:4px;border-radius:12px;width:fit-content}
+#pageNav button{flex:none;border:0;background:transparent;color:#475569;min-height:38px;padding:7px 18px;border-radius:9px;font-size:14px;font-weight:700;gap:7px}
+#pageNav button.selected{background:#fff;color:var(--teal);box-shadow:0 1px 3px #0f172a18}
+#pageNav b{font-size:12px;font-weight:750;background:#d9e4f0;color:#334155;padding:2px 7px;border-radius:10px}
+#pageNav button.selected b{background:var(--mint);color:var(--teal)}
+#workbench{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,.9fr);gap:16px;align-items:start}
 #strip{display:grid;align-items:center;grid-template-columns:auto minmax(78px,.65fr) minmax(100px,1.35fr) auto auto;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:#f8fafc;border-radius:14px 14px 0 0}
 #strip :is(button,input,select){min-height:36px;font-size:13px;padding:6px 9px}
 #strip button{gap:4px}
@@ -100,13 +105,25 @@ main.frame{margin-block:16px 52px}
 #boxList b{min-width:7.5ch;flex:none;font:bold 14px/1.35 Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums}
 #boxList small{flex:1;min-width:0;line-height:1.35}
 #boxList strong{white-space:nowrap;color:var(--teal);flex:none}
-/* Entry console */
-.block{padding:13px 17px}
-.block+.block{border-top:1px solid var(--line)}
-.block h3{display:flex;align-items:center;gap:7px;letter-spacing:-.35px;flex:none;line-height:1.35}
-.block h3 svg{color:var(--teal);width:19px;height:19px}
-.block :is(button,input,select){min-height:34px;font-size:13px;padding:5px 9px}
-.block .fieldIcon input{padding-left:35px}
+/* Entry console accordion */
+.step+.step{border-top:1px solid var(--line)}
+.stepHead{width:100%;border:0;border-radius:0;background:transparent;padding:11px 16px;min-height:48px;justify-content:flex-start;gap:10px;text-align:left}
+.stepHead:active{transform:none}
+.stepTitle{font-size:14px;font-weight:750;color:var(--ink);letter-spacing:-.25px;flex:none;gap:7px}
+.stepTitle svg{color:var(--teal);width:18px;height:18px}
+.stepValue{margin-left:auto;font-size:13px;font-weight:500;color:#54657c;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;max-width:58%}
+.stepValue.empty{color:#64748b;font-weight:450}
+.stepChev{width:16px;height:16px;color:#94a3b8;flex:none;transition:transform .14s}
+.step.open .stepHead{background:#f7fbfb}
+.step.open .stepChev{transform:rotate(180deg);color:var(--teal)}
+.step:not(.open) .stepBody{display:none}
+.stepBody{padding:6px 16px 14px}
+.stepBody :is(button,input,select){min-height:34px;font-size:13px;padding:5px 9px}
+.stepBody .fieldIcon input{padding-left:35px}
+.yearBody{display:grid;gap:10px}
+.weekRow{gap:8px;align-items:center}
+.weekRow label{font-size:13px;font-weight:650;color:var(--muted);white-space:nowrap}
+.weekRow .weekControl{width:96px}
 .modelHead,.symptomHead{gap:12px}
 .seg{gap:5px}
 .seg button{border-radius:18px;min-height:31px;padding:5px 12px;font-size:13px;color:#42536a;border-color:#d8e0eb}
@@ -177,8 +194,9 @@ main.frame{margin-block:16px 52px}
 .corrections button{font-size:13px;padding-inline:7px;gap:4px}
 #apply{font-size:16px;font-weight:750;min-height:46px;padding-inline:21px;box-shadow:0 2px 4px #115e591f}
 #apply span{white-space:normal;overflow-wrap:anywhere}
-#preview{display:flex;flex-direction:column}
-#previewTitle{border-bottom:1px solid var(--line);padding:14px 16px 13px}
+#preview{display:flex;flex-direction:column;border-top:3px solid var(--teal)}
+#preview.qrFocus{box-shadow:0 0 0 3px #0d948840,var(--shadow)}
+#previewTitle{border-bottom:1px solid var(--line);padding:14px 16px 13px;background:#f7fcfb;border-radius:11px 11px 0 0}
 #previewTitle h2{font-size:17px}
 #previewTitle h2 b{font:700 19px/1.25 Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums}
 #previewTitle h2 svg,.previewToggle svg:first-child{color:var(--teal);width:22px;height:22px}
@@ -188,7 +206,7 @@ main.frame{margin-block:16px 52px}
 .previewMeta{font-size:13px;font-weight:600;color:var(--muted);margin-top:7px}
 .previewMeta strong{color:var(--teal);font-size:15px;flex:none}
 .previewMeta .tag{flex:none}
-#previewList{flex:1 1 0;overflow:auto;scrollbar-width:thin}
+#previewList{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin}
 #previewList:focus-visible{outline-offset:-3px}
 #previewList .item{padding:11px 15px;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 9px}
 #previewList .item:first-child{border-top:0}
@@ -358,7 +376,7 @@ a{color:var(--teal)}
 }
 @media(max-width:1199px){
   .frame{width:calc(100% - 32px)}
-  #strip,.action,.block{padding-inline:12px}
+  #strip,.action,.stepHead,.stepBody{padding-inline:12px}
   #strip{grid-template-columns:auto minmax(72px,.72fr) minmax(85px,1.28fr) auto auto;gap:6px}
   #strip button{padding-inline:6px}
   #strip [data-act=print] span,.zoneField .icon{display:none}
@@ -378,16 +396,16 @@ a{color:var(--teal)}
   .boxCard>summary{gap:7px}
 }
 @media(max-width:1079px){
-  #workbench{grid-template-columns:minmax(0,1fr);gap:10px}
+  #workbench{grid-template-columns:minmax(0,1fr);gap:18px}
   .action{position:sticky;bottom:0;z-index:5;box-shadow:0 -5px 16px #0f172a0a;background:#f8fcfcf5;backdrop-filter:blur(12px);padding-bottom:calc(10px + env(safe-area-inset-bottom))}
   #picker :is(button,input,select){scroll-margin-bottom:100px}
-  #previewTitle{padding:7px 12px}
-  #previewTitle h2,#previewTitle .previewMeta{display:none}
-  .previewToggle{background:transparent;border:none;padding:3px 0;display:flex;justify-content:flex-start;font-size:15px;white-space:normal;text-align:left}
-  .previewToggle[aria-expanded=true] .icon:last-child{transform:rotate(180deg)}
-  #preview:not(.expanded) .item:nth-child(n+3){display:none}
-  #previewList{flex:auto;max-height:55dvh}
-  #previewList .vacant{padding:16px}
+  #preview{border:1px solid #cbd5e1;border-top:3px solid var(--teal);box-shadow:0 4px 18px #0f172a0d}
+  #previewTitle{padding:11px 13px}
+  #previewTitle h2,#previewTitle .previewMeta{display:flex}
+  .previewToggle{display:none}
+  #preview:not(.expanded) #previewList{display:none}
+  #previewList{flex:auto;max-height:none}
+  #previewList .vacant{padding:22px 16px}
   .vacant svg.icon{display:none}
   #toast{bottom:calc(94px + env(safe-area-inset-bottom))}
   #metrics{gap:8px}
@@ -434,8 +452,11 @@ a{color:var(--teal)}
   #strip [data-act=print]{padding-inline:10px}
   #boxMenu{left:-42px}
   #activeQty{display:none}
+  #pageNav{width:100%}
+  #pageNav button{flex:1;padding-inline:10px}
   .modelHead,.symptomHead,.notes,.quantity{flex-wrap:wrap}
-  .block{padding:12px}
+  .stepHead{padding:10px 12px;min-height:46px}
+  .stepBody{padding:6px 12px 12px}
   #letters{flex-basis:100%}
   #letters button{flex:1}
   .models{gap:7px;margin-top:8px}
@@ -755,6 +776,10 @@ a{color:var(--teal)}
   </div>
 </header>
 <main class="frame">
+  <nav id="pageNav" class="row" aria-label="화면 전환">
+    <button data-act="view" data-value="work" class="selected" aria-pressed="true"><i data-icon="edit"></i><span>박스 작업</span></button>
+    <button data-act="view" data-value="list" aria-pressed="false"><i data-icon="box"></i><span>전체 목록</span><b id="listCount">0</b></button>
+  </nav>
   <section id="auditBanner" class="panel" aria-label="분기 실사 진행 상황" hidden></section>
   <div id="workbench">
     <section class="panel" aria-label="박스 재고 입력" id="entry">
@@ -777,61 +802,90 @@ a{color:var(--teal)}
         <button data-act="print" title="QR 라벨"><i data-icon="qr"></i>QR<span>라벨</span></button>
       </div>
       <div id="picker">
-        <section class="block" aria-labelledby="modelLabel">
-          <div class="modelHead row">
-            <h3 id="modelLabel"><i data-icon="panels"></i>모델 선택</h3>
-            <div class="fieldIcon"><i data-icon="search"></i><input type="search" id="modelQuery" aria-label="모델 검색 또는 직접 입력" placeholder="모델 검색 또는 직접 입력" autocomplete="off" spellcheck="false"></div>
-            <div id="letters" class="seg row" role="group" aria-label="모델 첫 글자"></div>
-          </div>
-          <div class="models row">
-            <div id="choices" class="wrap" role="group" aria-label="자주 쓰는 모델"></div>
-            <div id="recent" class="row" role="group" aria-label="최근 사용"></div>
-          </div>
-        </section>
-        <section class="block" aria-labelledby="symptomLabel">
-          <div class="symptomHead row">
-            <h3 id="symptomLabel"><i data-icon="pulse"></i>증상 / 상세 분류</h3>
-            <label id="groupPill" class="inline">구분<select id="group" aria-label="구분"></select></label>
-            <div class="direct joined">
-              <input id="customEntry" aria-label="상세 분류 직접 입력" placeholder="증상 직접 입력" autocomplete="off">
-              <button data-act="custom" aria-label="입력한 증상 선택" title="입력한 증상 선택"><i data-icon="enter"></i></button>
+        <section class="step" data-step="model" aria-labelledby="modelLabel">
+          <button type="button" class="stepHead bar" data-act="step" data-value="model" aria-expanded="false">
+            <span class="stepTitle row" id="modelLabel"><i data-icon="panels"></i>모델</span>
+            <span class="stepValue" id="sum-model"></span>
+            <i data-icon="down" class="stepChev"></i>
+          </button>
+          <div class="stepBody">
+            <div class="modelHead row">
+              <div class="fieldIcon"><i data-icon="search"></i><input type="search" id="modelQuery" aria-label="모델 검색 또는 직접 입력" placeholder="모델 검색 또는 직접 입력" autocomplete="off" spellcheck="false"></div>
+              <div id="letters" class="seg row" role="group" aria-label="모델 첫 글자"></div>
+            </div>
+            <div class="models row">
+              <div id="choices" class="wrap" role="group" aria-label="자주 쓰는 모델"></div>
+              <div id="recent" class="row" role="group" aria-label="최근 사용"></div>
             </div>
           </div>
-          <div id="symptomFilters" class="seg row" role="group" aria-label="증상 필터"></div>
-          <div id="symptoms" class="wrap" role="group" aria-label="상세 분류"></div>
         </section>
-        <section class="block specs" aria-label="연도 · 주차 · 등급">
-          <div class="yearField">
-            <h3>연도</h3>
+        <section class="step open" data-step="symptom" aria-labelledby="symptomLabel">
+          <button type="button" class="stepHead bar" data-act="step" data-value="symptom" aria-expanded="true">
+            <span class="stepTitle row" id="symptomLabel"><i data-icon="pulse"></i>증상 · 상세 분류</span>
+            <span class="stepValue" id="sum-symptom"></span>
+            <i data-icon="down" class="stepChev"></i>
+          </button>
+          <div class="stepBody">
+            <div class="symptomHead row">
+              <label id="groupPill" class="inline">구분<select id="group" aria-label="구분"></select></label>
+              <div class="direct joined">
+                <input id="customEntry" aria-label="상세 분류 직접 입력" placeholder="증상 직접 입력" autocomplete="off">
+                <button data-act="custom" aria-label="입력한 증상 선택" title="입력한 증상 선택"><i data-icon="enter"></i></button>
+              </div>
+            </div>
+            <div id="symptomFilters" class="seg row" role="group" aria-label="증상 필터"></div>
+            <div id="symptoms" class="wrap" role="group" aria-label="상세 분류"></div>
+          </div>
+        </section>
+        <section class="step" data-step="year" aria-labelledby="yearLabel">
+          <button type="button" class="stepHead bar" data-act="step" data-value="year" aria-expanded="false">
+            <span class="stepTitle row" id="yearLabel"><i data-icon="clock"></i>제작 연도 · 주차</span>
+            <span class="stepValue" id="sum-year"></span>
+            <i data-icon="down" class="stepChev"></i>
+          </button>
+          <div class="stepBody yearBody">
             <div class="row presets" id="years" role="group" aria-label="연도"></div>
-          </div>
-          <div class="weekField">
-            <h3><label for="weekInput">주차</label></h3>
-            <div class="weekControl">
-              <input id="weekInput" inputmode="numeric" title="주차 (1~53)" autocomplete="off" placeholder="없음">
-              <button data-act="clearWeek" aria-label="주차 지우기" title="주차 지우기"><i data-icon="close"></i></button>
+            <div class="row weekRow">
+              <label for="weekInput">주차 (선택)</label>
+              <div class="weekControl">
+                <input id="weekInput" inputmode="numeric" title="주차 (1~53)" autocomplete="off" placeholder="없음">
+                <button data-act="clearWeek" aria-label="주차 지우기" title="주차 지우기"><i data-icon="close"></i></button>
+              </div>
             </div>
           </div>
-          <div class="gradeField">
-            <h3>등급</h3>
+        </section>
+        <section class="step" data-step="grade" aria-labelledby="gradeLabel">
+          <button type="button" class="stepHead bar" data-act="step" data-value="grade" aria-expanded="false">
+            <span class="stepTitle row" id="gradeLabel"><i data-icon="star"></i>등급</span>
+            <span class="stepValue" id="sum-grade"></span>
+            <i data-icon="down" class="stepChev"></i>
+          </button>
+          <div class="stepBody">
             <div class="row presets" id="grades" role="group" aria-label="등급"></div>
           </div>
         </section>
-        <section class="block details" aria-label="수량 및 비고">
-          <div class="quantity row">
-            <h3><label for="qtyEdit">수량</label></h3>
-            <div class="joined stepper">
-              <button data-act="adjust" data-value="-1" aria-label="반영 수량 줄이기">−</button>
-              <input aria-label="반영 수량" id="qtyEdit" inputmode="numeric" autocomplete="off" value="1">
-              <button data-act="adjust" data-value="1" aria-label="반영 수량 늘리기">+</button>
+        <section class="step" data-step="qty" aria-labelledby="qtyLabel">
+          <button type="button" class="stepHead bar" data-act="step" data-value="qty" aria-expanded="false">
+            <span class="stepTitle row" id="qtyLabel"><i data-icon="check"></i>수량 · 비고</span>
+            <span class="stepValue" id="sum-qty"></span>
+            <i data-icon="down" class="stepChev"></i>
+          </button>
+          <div class="stepBody details">
+            <div class="quantity row">
+              <h3><label for="qtyEdit">수량</label></h3>
+              <div class="joined stepper">
+                <button data-act="adjust" data-value="-1" aria-label="반영 수량 줄이기">−</button>
+                <input aria-label="반영 수량" id="qtyEdit" inputmode="numeric" autocomplete="off" value="1">
+                <button data-act="adjust" data-value="1" aria-label="반영 수량 늘리기">+</button>
+              </div>
+              <div class="row presets" id="quantities" role="group" aria-label="수량 선택"></div>
+              <button data-act="voice" id="voice"></button>
             </div>
-            <div class="row presets" id="quantities" role="group" aria-label="수량 선택"></div>
-            <button data-act="voice" id="voice"></button>
-          </div>
-          <div class="notes row">
-            <h3><label for="note">비고</label></h3>
-            <input placeholder="비고 (선택)" id="note" autocomplete="off">
-            <div class="row" id="quickNotes"></div>
+            <div class="notes row">
+              <h3><label for="note">비고</label></h3>
+              <input placeholder="비고 (선택)" id="note" autocomplete="off">
+              <div class="row" id="quickNotes"></div>
+            </div>
           </div>
         </section>
       </div>
@@ -850,12 +904,14 @@ a{color:var(--teal)}
       <div id="previewList" tabindex="0" role="region" aria-label="박스 안 재고"></div>
     </aside>
   </div>
-  <section id="metrics" aria-label="재고 요약"></section>
-  <section class="panel" id="workspace" aria-label="재고 관리">
-    <nav id="tabs" aria-label="관리 메뉴"></nav>
-    <div id="filters" class="row"></div>
-    <div id="results"></div>
-  </section>
+  <div id="listView" hidden>
+    <section id="metrics" aria-label="재고 요약"></section>
+    <section class="panel" id="workspace" aria-label="재고 관리">
+      <nav id="tabs" aria-label="관리 메뉴"></nav>
+      <div id="filters" class="row"></div>
+      <div id="results"></div>
+    </section>
+  </div>
 </main>
 <dialog id="modal" aria-labelledby="modalTitle"></dialog>
 <div id="toast" role="status" hidden></div>
@@ -1337,13 +1393,14 @@ function applyAudit(tx,b,empty=false) {
   tx.log(status==='unchanged'?'실사통과':'실사수정',b,delta,
     `${now} ${AUDIT_NAMES[status]} · ${prev} ${baselineQty}→${currentQty} (${signed(delta)})`);
 }
-function confirmAudit(id,empty=false) {
+function confirmAudit(id,empty=false,stayInView=false) {
   const b=boxById(id);
   transact(tx=>{
     applyAudit(tx,b,empty);
     db.activeId=(db.quarter.autoAdvance && nextPending(b) || b).id;
   });
-  selectBox(active());
+  if (stayInView) refresh();
+  else selectBox(active());
 }
 function reviseAudit(id,restore=false) {
   const b=boxById(id),a=b?.audit;
@@ -2183,11 +2240,71 @@ function showBoxMenu(open) {
     $('jump').focus(); $('jump').select();
   }
 }
+const STEP_ORDER=['model','symptom','year','grade','qty'];
+let openStep='symptom',guidedMode=true,view='work',applyGuardUntil=0;
+const touchedSteps=new Set();
+function drawStepSummaries() {
+  const set=(id,text,empty=false)=>{
+    const el=$('sum-'+id);
+    if (!el) return;
+    el.textContent=text;
+    el.classList.toggle('empty',empty);
+  };
+  const qRaw=clean(draft.quantity);
+  set('model',draft.model||'미선택',!draft.model);
+  set('symptom',draft.category?`${draft.category} · ${groupName(draft.group)}`:'미선택',!draft.category);
+  set('year',productionDate(draft)||'연도 없음',!productionDate(draft));
+  set('grade',draft.grade==='없음'?'등급 없음':draft.grade+'등급',draft.grade==='없음');
+  set('qty',qRaw?`${qRaw}개${draft.note?' · '+draft.note:''}`:'수량 입력',!qRaw);
+}
+function drawSteps() {
+  drawStepSummaries();
+  for (const el of document.querySelectorAll('#picker .step')) {
+    const isOpen=el.dataset.step===openStep;
+    el.classList.toggle('open',isOpen);
+    el.querySelector('.stepHead').setAttribute('aria-expanded',String(isOpen));
+  }
+}
+function setStep(name,moveFocus=false) {
+  openStep=name;
+  drawSteps();
+  if (moveFocus) {
+    const target=name?document.querySelector(`#picker .step[data-step="${name}"] .stepHead`):$('apply');
+    target?.focus({preventScroll:true});
+  }
+}
+function advanceStep(from) {
+  touchedSteps.add(from);
+  if (!guidedMode) return setStep('',true);
+  const start=STEP_ORDER.indexOf(from)+1;
+  let next=STEP_ORDER.slice(start).find(s=>!touchedSteps.has(s)) || '';
+  if (next==='qty' && !draft.model) next='model';
+  setStep(next,true);
+}
+function toggleStep(name) {
+  setStep(openStep===name?'':name);
+}
+function drawView() {
+  $('workbench').hidden=view!=='work';
+  $('listView').hidden=view!=='list';
+  for (const b of document.querySelectorAll('#pageNav button[data-act=view]')) {
+    const on=b.dataset.value===view;
+    b.classList.toggle('selected',on);
+    b.setAttribute('aria-pressed',String(on));
+  }
+  if ($('listCount')) $('listCount').textContent=String(db.boxes.length);
+}
+function setView(next) {
+  view=next==='list'?'list':'work';
+  drawView();
+  if (view==='list') { drawMetrics(); drawFilters(); drawResults(); }
+}
 function drawLive() {
   const summary=[draft.model,groupName(draft.group),productionDate(draft),draft.grade==='없음'?'':draft.grade+'등급',
     draft.category===draft.group?'':draft.category,draft.note].filter(Boolean).join(' · ');
   $('live').innerHTML=draft.model?`<span>${esc(summary)}</span><strong>× ${esc(draft.quantity||0)}개</strong>`:'<span class="muted">모델을 선택하세요</span>';
   $('live').title=draft.model?summary:'';
+  drawStepSummaries();
 }
 function drawNotes() {
   $('note').value=draft.note;
@@ -2213,7 +2330,7 @@ function drawModels(query='') {
 function setModel(value) {
   draft.model=check(clean(value),'모델을 입력하세요.');
   $('modelQuery').value=draft.model;
-  prefix='';drawModels();drawLive();
+  prefix='';drawModels();drawLive();advanceStep('model');
 }
 function drawSymptoms() {
   const groups=['','양품','없음','불량','폐기','기타'];
@@ -2230,7 +2347,7 @@ function setSymptom(value) {
   draft.category=check(clean(value),'증상을 입력하세요.');
   draft.group=groupFor(draft.category);
   $('customEntry').value=commonSymptoms.includes(value)||categories(draft.group).includes(value)?'':value;
-  drawSymptoms();drawLive();
+  drawSymptoms();drawLive();advanceStep('symptom');
 }
 function readWeek() {
   const el=$('weekInput');
@@ -2260,23 +2377,28 @@ function drawPicker() {
   $('weekInput').value=draft.week==='없음'?'':draft.week;
   $('weekInput').removeAttribute('aria-invalid');
   $('qtyEdit').value=draft.quantity;
-  drawModels();drawSymptoms();drawPresets();drawNotes();drawVoice();drawLive();
+  drawModels();drawSymptoms();drawPresets();drawNotes();drawVoice();drawLive();drawSteps();
 }
 function resetEntry() {
-  prefix='';symptomFilter='';draft=initialEntry();drawPicker();
+  prefix='';symptomFilter='';draft=initialEntry();touchedSteps.clear();guidedMode=true;openStep='symptom';drawPicker();
 }
 function applyEntry() {
-  readWeek();
+  try { readWeek(); } catch (err) { setStep('year'); $('weekInput').focus(); throw err; }
   if (!draft.model || !draft.category) {
+    setStep(!draft.model?'model':'symptom');
     $(!draft.model?'modelQuery':'customEntry').focus();
     fail(!draft.model?'모델을 선택하세요.':'증상을 선택하세요.');
   }
-  const n=qty(draft.quantity);
+  let n;
+  try { n=qty(draft.quantity); } catch (err) { setStep('qty'); $('qtyEdit').focus(); throw err; }
   const item=receive(draft);
-  draft.quantity=1; draft.note=''; draft.week='없음'; prefix='';
+  prefix='';
+  guidedMode=false;
+  openStep='';
+  applyGuardUntil=Date.now()+350;
   refresh(true);
+  $('apply').focus({preventScroll:true});
   $('previewList').scrollTop=0;
-  if (document.activeElement===$('qtyEdit')) $('qtyEdit').select();
   toast(`${shownCode()} · ${item.model} ${n}개 반영`);
 }
 function parseSpeechTranscript(text) {
@@ -2301,7 +2423,7 @@ function parseSpeechTranscript(text) {
 function applyVoiceTranscript(text) {
   const {itemName,...values}=parseSpeechTranscript(text);
   draft={...draft,...values,model:itemName};
-  prefix=''; symptomFilter=''; drawPicker();
+  prefix=''; symptomFilter=''; guidedMode=false; openStep=''; drawPicker();
 }
 let recognizer;
 function voice() {
@@ -2322,7 +2444,7 @@ function voice() {
 let tab=0,search='',zoneFilter='',mixedOnly=false,sortBy='박스 번호순',historyFilter='',auditFilter='';
 // View state stays out of the v2 record. Explicit choices override the default until a filter changes.
 const expansion=new Map();
-let previewId='',previewExpanded=false;
+let previewId='',previewExpanded=true;
 const countLabel=b=>modelCount(b)>1?`<span class="tag mixed">혼합 ${modelCount(b)}모델</span>`:'';
 function itemRows(b,items=b.items,highlight='') {
   return items.map(i=>`<div class="item${i.id===highlight?' latest':''}" data-box="${esc(b.id)}" data-item="${esc(i.id)}">
@@ -2344,7 +2466,7 @@ function itemRows(b,items=b.items,highlight='') {
 function drawPreview() {
   const b=active(),code=esc(shownCode()),n=b?total(b):0;
   if (previewId!==b?.id) {
-    previewId=b?.id; previewExpanded=false; $('previewList').scrollTop=0;
+    previewId=b?.id; previewExpanded=true; $('previewList').scrollTop=0;
   }
   const meta=[b?.zone || draftZone || db.zones[0],b?.location ?? draftLocation].filter(Boolean).join(' · ');
   const title=icon('box')+`<strong>현재 ${code} 내용물 (${n}개)</strong>`+icon('down');
@@ -2529,36 +2651,59 @@ function drawResults() {
   drawToggleAll();
 }
 function refresh(picker=false) {
-  drawStrip(); drawPreview(); drawAudit(); drawMetrics(); drawFilters(); drawResults(); drawStatus();
+  drawView(); drawStrip(); drawPreview(); drawAudit(); drawMetrics(); drawFilters(); drawResults(); drawStatus();
   if (picker) drawPicker();
 }
-function changeTab(n) {
+function changeTab(n,openList=false) {
   expansion.clear();
   tab=n; search=''; zoneFilter=''; mixedOnly=false; historyFilter=''; auditFilter='';
-  drawFilters(); drawResults();
+  if (openList) view='list';
+  drawView(); drawFilters(); drawResults();
 }
-function selectBox(b,focusCard=false) {
+function selectBox(b,focusCard=false,fromQr=false) {
   check(b,'박스를 찾을 수 없습니다.');
   db.activeId=b.id;
   linkTarget='';
   $('jump').value='';
   showBoxMenu(false);
-  if (focusCard) changeTab(0);
+  if (focusCard) {
+    view='list';
+    changeTab(0,true);
+  } else {
+    view='work';
+  }
   expansion.set(b.id,true);
-  refresh();
+  refresh(fromQr);
+  $('preview').classList.toggle('qrFocus',fromQr);
   if (focusCard) {
     const card=[...document.querySelectorAll('[data-card]')].find(x=>x.dataset.card===b.id);
-    card.querySelector('summary').focus({preventScroll:true});
-    card.scrollIntoView({block:'center'});
+    card?.querySelector('summary')?.focus({preventScroll:true});
+    card?.scrollIntoView({block:'center'});
+  } else if (fromQr) {
+    $('previewList').scrollTop=0;
+    if (window.innerWidth<1080) $('preview').scrollIntoView({block:'start'});
+    else window.scrollTo(0,0);
   } else {
     $('code').focus({preventScroll:true}); window.scrollTo(0,0);
     $('previewList').scrollTop=0;
   }
 }
 function resolveLink() {
-  const target=linkTarget && boxByCode(linkTarget);
-  if (target) selectBox(target);
-  else if (linkTarget) $('jump').value=linkTarget;
+  if (!linkTarget) return;
+  const target=boxByCode(linkTarget) ||
+    db.boxes.find(b=>b.legacyCode && normBoxKey(b.legacyCode)===normBoxKey(linkTarget));
+  if (target) {
+    openStep=''; guidedMode=false; previewExpanded=true;
+    selectBox(target,false,true);
+    toast(`${target.code} 박스 (${total(target)}개)를 열었습니다.`);
+  } else {
+    const missing=linkTarget;
+    linkTarget='';
+    view='work'; drawView();
+    $('jump').value=missing;
+    showBoxMenu(true);
+    toast(`${missing} 박스를 찾을 수 없습니다. 번호를 확인하세요.`);
+  }
 }
 function jump(value) {
   const raw=check(clean(value),'박스 번호를 입력하세요.');
@@ -2680,7 +2825,7 @@ function confirmEmptyBox(id) {
   check(box && !isConfirmedBox(box),'미확인 박스를 선택하세요.');
   show('박스 없음 (비움)',`<p>${esc(box.code)}를 비움 처리하고 ${quarterName(db.quarter.current)} 적용할까요?</p>`,'비움 적용',()=>{
     check(lastRaw===snapshot,'재고가 변경되었습니다. 다시 확인하세요.');
-    confirmAudit(id,true);
+    confirmAudit(id,true,view==='list');
   });
 }
 function workerModal() {
@@ -2939,8 +3084,13 @@ function importModal() {
   drop.ondragleave=()=>drop.classList.remove('drag');
   drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');read(e.dataTransfer.files);};
 }
+const LIVE_SITE_URL='https://gravitt.github.io/panel-inventory-counter/';
+function qrUrlForBox(b) {
+  const base=/^https?:$/i.test(location.protocol)?location.href.split(/[?#]/)[0]:LIVE_SITE_URL;
+  return base+'?box='+encodeURIComponent(b.code);
+}
 function labelContent(b) {
-  const url=location.href.split(/[?#]/)[0]+'?box='+encodeURIComponent(b.code);
+  const url=qrUrlForBox(b);
   const models=modelTotals([b]).sort((a,c)=>c.quantity-a.quantity);
   const summary=models.slice(0,3).map(m=>`<p>${esc(m.name.slice(0,22))} × ${m.quantity}</p>`).join('');
   return `<article class="label"><div class="grow stack" style="gap:0"><h2>${esc(b.code)}</h2>
@@ -3238,7 +3388,7 @@ const commands={
   import:importModal,loadBase:loadBaseData,lists:listsModal,clearData:resetDataModal,
   quarter:quarterModal,manageQuarter:quarterModal,saveQuarter,startQuarter:confirmStartQuarter,finishQuarter:confirmFinishQuarter,
   confirmAudit:id=>confirmAudit(id),emptyAudit:confirmEmptyBox,
-  quickPass:id=>{check(!auditDiff(boxById(id)).changed,'수정 내용을 확인하세요.');confirmAudit(id);},
+  quickPass:id=>{check(!auditDiff(boxById(id)).changed,'수정 내용을 확인하세요.');confirmAudit(id,false,view==='list');},
   resetAudit:id=>reviseAudit(id),restoreAudit:id=>reviseAudit(id,true),
   nextPending:()=>selectBox(nextPending()),
   filterAudit:value=>{auditFilter=value;expansion.clear();drawFilters();drawResults();},
@@ -3258,7 +3408,8 @@ const commands={
   prev:()=>neighbor(-1),next:()=>neighbor(1),jump:()=>jump($('jump').value),
   print:id=>printModal([check(id?boxById(id):active(),'먼저 박스를 만들어 주세요.')]),
   batch:()=>printModal(visibleBoxes()),
-  tab:n=>changeTab(Number(n)),
+  view:setView,step:toggleStep,
+  tab:n=>changeTab(Number(n),true),
   togglePicker:()=>showBoxMenu($('boxMenu').hidden),
   togglePreview:()=>{previewExpanded=!previewExpanded;drawPreview();},
   toggleAll,
@@ -3269,8 +3420,8 @@ const commands={
   model:setModel,symptom:setSymptom,custom:()=>setSymptom($('customEntry').value),voice,
   letter:v=>{prefix=v;$('modelQuery').value=draft.model;drawModels();},
   symptomFilter:g=>{symptomFilter=g;drawSymptoms();},
-  year:v=>setPreset('year',v),
-  grade:v=>{readWeek();setPreset('grade',v);},
+  year:v=>{setPreset('year',v);advanceStep('year');},
+  grade:v=>{readWeek();setPreset('grade',v);advanceStep('grade');},
   quantity:v=>setPreset('quantity',v),
   adjust:n=>setPreset('quantity',Math.max(1,(Number(draft.quantity)||0)+Number(n))),
   note:n=>{
@@ -3282,7 +3433,7 @@ const commands={
   undo:()=>{
     const old=undo();
     draft=Object.fromEntries([...fields,'week','note'].map(k=>[k,old[k]]));
-    symptomFilter=''; prefix=''; refresh(true);toast('마지막 반영을 취소했습니다.');
+    symptomFilter=''; prefix=''; guidedMode=false; openStep=''; refresh(true);toast('마지막 반영을 취소했습니다.');
   },
   test:()=>{const cfg=syncSettings();check(cfg.syncUrl,'웹 앱 주소를 입력하세요.');return syncNow('test',cfg);},
   pull:()=>manualSync('pull'),push:()=>manualSync('push'),
@@ -3305,6 +3456,7 @@ document.addEventListener('click',async e=>{
     if ($('error')) $('error').textContent='';
     if (['listEdit','listSave','listRemove'].includes(act)) editList(act,value);
     else if (button.closest('.item')) {
+      if (Date.now()<applyGuardUntil) return;
       const {box,item}=button.closest('.item').dataset;
       itemModal(act,box,item);
     } else await commands[act](value);
@@ -3357,8 +3509,8 @@ document.addEventListener('change',e=>{
       if (el.value==='custom') {
         drawPresets();
         show('연도 직접 입력',field('customYear','연도','','inputmode="numeric" autofocus required'),'선택',
-          ()=>setPreset('year',yearOf($('customYear').value)));
-      } else setPreset('year',el.value||'없음');
+          ()=>{setPreset('year',yearOf($('customYear').value));advanceStep('year');});
+      } else { setPreset('year',el.value||'없음'); advanceStep('year'); }
     }
     if (el.id==='sort') {sortBy=el.value;expansion.clear();drawResults();}
     if (el.id==='mixed') {mixedOnly=el.checked;expansion.clear();drawResults();}
@@ -3391,7 +3543,7 @@ document.addEventListener('keydown',e=>{
       else {showBoxMenu(false);jump(el.value||nextCode());}
     } else if (el.id==='modelQuery') setModel(draft.model);
     else if (el.id==='customEntry') setSymptom(el.value);
-    else if (el.id==='weekInput') {readWeek();$('qtyEdit').select();}
+    else if (el.id==='weekInput') {readWeek();advanceStep('year');}
     else if (el.id==='note' || el.id==='qtyEdit') {if (!e.repeat) applyEntry();}
     else if (el.id==='shelf' || el.classList.contains('amount')) el.blur();
     else return;
