@@ -1,4 +1,4 @@
-// 패널 재고 관리 v2.2 · 스프레드시트에 연결된 Apps Script
+// 패널 재고 v2.5 · 스프레드시트에 연결된 Apps Script
 // 스크립트 속성에 SYNC_TOKEN을 등록하고 setup을 한 번 실행하세요.
 const INVENTORY_TABS = ['박스목록', '재고상세', '변경이력', '_SYNC_STATE'];
 const AUDIT_NAMES = {pending:'미확인',unchanged:'통과',modified:'수정',new:'신규',empty:'비움'};
@@ -115,7 +115,8 @@ function doPost(e) {
   let data;
   try { data = JSON.parse(e.postData.contents); }
   catch (err) { return response_({ok:false, error:'요청을 읽을 수 없습니다.'}); }
-  return handleInventory_(data, true);
+  // v2.5 keeps the token in the POST body for reads too. Older clients still use doGet.
+  return handleInventory_(data, !data || data.action !== 'pull');
 }
 
 function response_(body) {
@@ -196,7 +197,9 @@ function mergeInventory_(current, input) {
     }
     if (removing) {
       boxes.delete(id);
-      deleted.set(id,{id:id, code:code, deletedAt:time});
+      const removed={id:id, code:code, deletedAt:time};
+      if (validText_(record.updatedBy)) removed.updatedBy=record.updatedBy;
+      deleted.set(id,removed);
     } else {
       boxes.set(id, record);
       deleted.delete(id);
@@ -220,8 +223,9 @@ function mergeInventory_(current, input) {
     return {state:current,merged:merged,accepted:false,conflictBoxes:Array.from(conflicts)};
   }
   for (const h of input.newHistory || []) {
-    check_(validText_(h.id) && validDate_(h.timestamp) && Number.isSafeInteger(h.delta) &&
-      (h.action===undefined || INVENTORY_ACTIONS.includes(h.action)));
+    check_(h && validText_(h.id) && validDate_(h.timestamp) && Number.isSafeInteger(h.delta) &&
+      (h.action===undefined || INVENTORY_ACTIONS.includes(h.action)) &&
+      [h.reason,h.model,h.note,h.group,h.category].every(v=>v===undefined || typeof v==='string'));
     if (!history.has(h.id)) history.set(h.id,h);
   }
   const zones = new Set(input.zonesChanged ? input.zones : current.zones);
@@ -274,7 +278,7 @@ function writeInventory_(book, state) {
   const list = [['박스 코드','구역','파레트 / 세부 위치','이전 번호','박스 메모','모델 수','총 수량','수정 시각','작업자','박스 ID',
     '실사상태','이전분기수량','증감','확인시각','확인자']];
   const items = [['박스 코드','구역','파레트 / 세부 위치','모델','구분','연도','주차','등급','상세 분류','수량','비고','수정 시각','작업자','항목 ID']];
-  const log = [['시각','작업자','작업','박스 코드','증감','내용','기록 ID']];
+  const log = [['시각','작업자','작업','박스 코드','증감','사유','모델','내용','기록 ID']];
   for (const b of state.boxes.slice().sort((a,b) => a.code.localeCompare(b.code,'ko',{numeric:true}))) {
     const a=b.audit,n=b.items.reduce((sum,i)=>sum+i.quantity,0);
     list.push([b.code,b.zone,b.location,b.legacyCode,b.note,new Set(b.items.map(i => i.model.toUpperCase())).size,
@@ -282,7 +286,8 @@ function writeInventory_(book, state) {
         [AUDIT_NAMES[a.status],a.baselineQty,n-a.baselineQty,a.verifiedAt,a.verifiedBy]:['','','','',''])]);
     for (const i of b.items) items.push([b.code,b.zone,b.location,i.model,i.group,i.year,inventoryWeek_(i.week),i.grade,i.category,i.quantity,i.note,i.updatedAt,i.updatedBy,i.id]);
   }
-  for (const h of state.historyLog) log.push([h.timestamp,h.actor,h.action,h.boxCode,h.delta,h.summary,h.id]);
+  for (const h of state.historyLog) log.push([h.timestamp,h.actor,h.action,h.boxCode,h.delta,
+    h.reason || '',h.model || '',h.summary || h.note || '',h.id]);
   write(0,list);
   write(1,items);
   write(2,log);
